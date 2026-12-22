@@ -244,3 +244,25 @@ public struct QuickLink: Codable, Identifiable, Hashable, Sendable {
         self.id = id; self.title = title; self.url = url; self.group = group; self.position = position
     }
 }
+
+public struct AgentInfo: Codable, Identifiable, Hashable, Sendable {
+    public var id: Int
+    public var name: String
+}
+public struct AgentCreated: Codable, Sendable {
+    public var agent: AgentInfo
+    public var token: String
+}
+public struct VaultItem: Codable, Identifiable, Hashable, Sendable {
+    public var id: Int
+    public var title: String
+    public var username: String?
+    public var url: String?
+    public var notes: String?
+}
+public struct DiaryHit: Codable, Identifiable, Hashable, Sendable {
+    public var date: String
+    public var blockId: Int
+    public var snippet: String
+    public var id: Int { blockId }
+}

@@ -5,6 +5,14 @@ struct SettingsView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var message: String?
+    @State private var agentName = ""
+    @State private var newToken: String?
+
+    static let shortcuts: [(String, String)] = [
+        ("Nova tarefa", "⌘N"), ("Captura rápida (qualquer app)", "⌃Espaço"), ("Imprevisto", "⇧⌘I"),
+        ("Ir para hoje", "⌘T"), ("Buscar ou comandar", "⌘K"), ("Verificar entregas", "⇧⌘V"),
+        ("Fechar o dia", "⇧⌘E"), ("Atualizar", "⌘R"),
+    ]
 
     var body: some View {
         @Bindable var store = store
@@ -31,12 +39,42 @@ struct SettingsView: View {
                 Text("Blocos de verificação: " + store.daySettings.verificationSlots.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
                 Button("Salvar carga e saldo") { Task { await store.saveSettings() } }.disabled(store.isDemo)
             }
+            Section("Agentes (API e MCP)") {
+                ForEach(store.agents) { a in
+                    HStack { Label(a.name, systemImage: "cpu"); Spacer()
+                        Button("Revogar", role: .destructive) { Task { await store.revokeAgent(a) } }.controlSize(.small) }
+                }
+                if store.agents.isEmpty { Text("Nenhum agente conectado.").foregroundStyle(.secondary) }
+                #if os(macOS)
+                HStack {
+                    TextField("Nome do agente", text: $agentName)
+                    Button("Criar token") { Task { newToken = await store.createAgent(name: agentName); agentName = "" } }
+                        .disabled(agentName.isEmpty || store.isDemo)
+                }
+                if let newToken {
+                    Text("Token (aparece só agora): ").font(.footnote) + Text(newToken).font(.footnote.monospaced())
+                }
+                #else
+                Text("Criar token de agente só existe no Mac.").font(.footnote).foregroundStyle(.secondary)
+                #endif
+                Text("Blocos de verificação e permissões: veja Carga e saldo.").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Mais") {
+                NavigationLink("Atalhos de À mão") { LinksEditor() }
+                NavigationLink("Cofre") { VaultView() }
+            }
+            #if os(macOS)
+            Section("Atalhos de teclado") {
+                ForEach(Self.shortcuts, id: \.0) { s in HStack { Text(s.0); Spacer(); Text(s.1).foregroundStyle(.secondary).monospaced() } }
+            }
+            #endif
             Section {
                 Button("Testar conexão") { Task { await store.refresh(); message = store.error ?? "Conectado." } }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Ajustes")
+        .task { await store.loadAgents() }
     }
 
     private func login() async {

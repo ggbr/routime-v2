@@ -119,6 +119,36 @@ public struct APIClient: Sendable {
         let _: Empty = try await send("POST", "day/\(date)/close", body: B(leftovers: leftovers.map { L(taskId: $0.taskId, action: $0.action) }))
     }
 
+    // MARK: Agentes, links, cofre, busca no diário, hábitos
+
+    public func agents() async throws -> [AgentInfo] { try await get("agents") }
+    public func createAgent(name: String) async throws -> AgentCreated { try await send("POST", "agents", body: ["name": name]) }
+    public func revokeAgent(_ id: Int) async throws { let _: Empty = try await send("DELETE", "agents/\(id)") }
+
+    public func addLink(title: String, url: String) async throws -> QuickLink {
+        try await send("POST", "links", body: ["title": title, "url": url])
+    }
+    public func deleteLink(_ id: Int) async throws { let _: Empty = try await send("DELETE", "links/\(id)") }
+
+    public func vault() async throws -> [VaultItem] { try await get("vault") }
+    public func reveal(_ id: Int) async throws -> String {
+        struct R: Decodable { var secret: String }
+        let r: R = try await send("POST", "vault/\(id)/reveal")
+        return r.secret
+    }
+
+    public func searchDiary(_ q: String) async throws -> [DiaryHit] { try await get("diary/search", query: [URLQueryItem(name: "q", value: q)]) }
+
+    public struct NewHabit: Encodable {
+        public var name: String; public var minutes: Int; public var weekdays: [Int]
+        public var lifeAreaId: Int; public var minimalTitle: String?; public var minimalMinutes: Int?
+        public init(name: String, minutes: Int, weekdays: [Int], lifeAreaId: Int, minimalTitle: String? = nil, minimalMinutes: Int? = nil) {
+            self.name = name; self.minutes = minutes; self.weekdays = weekdays; self.lifeAreaId = lifeAreaId
+            self.minimalTitle = minimalTitle; self.minimalMinutes = minimalMinutes
+        }
+    }
+    public func createHabit(_ h: NewHabit) async throws -> Habit { try await send("POST", "habits", body: h) }
+
     // MARK: Semana e configurações
 
     public func habitsWeek(start: String? = nil) async throws -> [HabitWeekRow] {

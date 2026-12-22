@@ -13,9 +13,19 @@ struct MetricsView: View {
         }
     }
 
+    private func total(_ title: String, _ value: Int) -> some View {
+        Card(title) { Text("\(value)").font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit() }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    total("Concluídas", store.metrics.reduce(0) { $0 + $1.doneByMe + $1.doneByAgent })
+                    total("Por você", store.metrics.reduce(0) { $0 + $1.doneByMe })
+                    total("Por agentes", store.metrics.reduce(0) { $0 + $1.doneByAgent })
+                    total("Verificação (min)", store.metrics.reduce(0) { $0 + $1.verifyMinutes })
+                }
                 Card("Tarefas concluídas na semana", systemImage: "chart.bar") {
                     Chart(rows) { r in
                         BarMark(x: .value("Área", r.area), y: .value("Tarefas", r.total))

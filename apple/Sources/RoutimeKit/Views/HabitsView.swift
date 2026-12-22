@@ -3,6 +3,7 @@ import SwiftUI
 /// Hábitos: reservam bloco no saldo do dia. Em dia cheio, oferece a versão mínima.
 struct HabitsView: View {
     @Environment(RoutimeStore.self) private var store
+    @State private var showingNew = false
     private let days = ["D", "S", "T", "Q", "Q", "S", "S"]
 
     var body: some View {
@@ -39,6 +40,8 @@ struct HabitsView: View {
             }
         }
         .navigationTitle("Hábitos")
+        .toolbar { ToolbarItem { Button { showingNew = true } label: { Label("Novo hábito", systemImage: "plus") } } }
+        .sheet(isPresented: $showingNew) { NewHabitSheet() }
         .task { await store.refresh() }
     }
 }

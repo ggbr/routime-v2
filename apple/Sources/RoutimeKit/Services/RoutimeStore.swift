@@ -16,6 +16,12 @@ public final class RoutimeStore {
     public var links: [QuickLink] = SampleData.links
     public var error: String?
     public var isLoading = false
+    public var section: AppSection = AppSection.launch
+    public var showQuickCapture = false
+    public var showPalette = false
+    public var vault: [VaultItem] = []
+    public var agents: [AgentInfo] = []
+    public var searchHits: [DiaryHit] = []
     public var habitsWeek: [HabitWeekRow] = SampleData.habitsWeek
     public var fruits: FruitsWeek = SampleData.fruits
     public var daySettings = DaySettings(sleepStart: "22:30", sleepMinutes: 480, workLimitMinutes: 390, verificationSlots: ["11:00", "16:00"], verificationMinutes: 30)
@@ -97,6 +103,58 @@ public final class RoutimeStore {
         guard let client else { return }
         do { daySettings = try await client.saveDaySettings(daySettings); await refresh() }
         catch { self.error = error.localizedDescription }
+    }
+
+    // MARK: Hábitos, links, cofre, agentes, busca
+
+    public func addHabit(_ h: APIClient.NewHabit) async {
+        guard let client else { return }
+        do { _ = try await client.createHabit(h); await refresh() } catch { self.error = error.localizedDescription }
+    }
+
+    public func addLink(title: String, url: String) async {
+        if let client {
+            do { _ = try await client.addLink(title: title, url: url); links = try await client.links() } catch { self.error = error.localizedDescription }
+        } else {
+            links.append(.init(id: (links.map(\.id).max() ?? 0) + 1, title: title, url: url))
+        }
+    }
+
+    public func deleteLink(_ link: QuickLink) async {
+        links.removeAll { $0.id == link.id }
+        if let client { try? await client.deleteLink(link.id) }
+    }
+
+    public func loadVault() async {
+        guard let client else { return }
+        vault = (try? await client.vault()) ?? vault
+    }
+
+    public func reveal(_ item: VaultItem) async -> String? {
+        guard let client else { return nil }
+        return try? await client.reveal(item.id)
+    }
+
+    public func loadAgents() async {
+        guard let client else { return }
+        agents = (try? await client.agents()) ?? agents
+    }
+
+    /// Cria um token de agente; ele só é mostrado uma vez.
+    public func createAgent(name: String) async -> String? {
+        guard let client else { return nil }
+        do { let c = try await client.createAgent(name: name); await loadAgents(); return c.token }
+        catch { self.error = error.localizedDescription; return nil }
+    }
+
+    public func revokeAgent(_ a: AgentInfo) async {
+        agents.removeAll { $0.id == a.id }
+        if let client { try? await client.revokeAgent(a.id) }
+    }
+
+    public func searchDiary(_ q: String) async {
+        guard let client, !q.isEmpty else { searchHits = []; return }
+        searchHits = (try? await client.searchDiary(q)) ?? []
     }
 
     // MARK: Papéis
