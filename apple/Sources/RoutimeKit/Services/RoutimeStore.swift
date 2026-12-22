@@ -52,13 +52,13 @@ public final class RoutimeStore {
         biometricLock = d.bool(forKey: "biometricLock")
         reminder = d.string(forKey: "reminder") ?? ""
         diaryTimes = (d.dictionary(forKey: "diaryTimes") as? [String: String]) ?? [:]
-        if diaryTimes.isEmpty { let t = Dates.string(); diaryTimes = ["\(t)#1": "08:47", "\(t)#2": "09:12", "\(t)#3": "09:40"] }
         locked = d.bool(forKey: "biometricLock")
         let date = Dates.string()
         let blocks = SampleData.blocks(date: date)
         day = DayPayload(date: date, closed: false, balance: SampleData.balance(for: blocks),
                          tasks: SampleData.tasks(date: date), blocks: blocks,
                          verification: nil, alerts: [], agentMinutes: 130)
+        if diaryTimes.isEmpty { let t = Dates.string(); diaryTimes = ["\(t)#1": "08:47", "\(t)#2": "09:12", "\(t)#3": "09:40"] }
     }
 
     public func area(_ id: Int) -> LifeArea? { areas.first { $0.id == id } }
