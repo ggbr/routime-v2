@@ -80,25 +80,25 @@ public struct Block: Codable, Identifiable, Hashable, Sendable {
     public var date: String
     public var startTime: String?
     public var minutes: Int
-    public var lifeAreaId: Int
+    public var lifeAreaId: Int?
     public var kind: BlockKind
     public var title: String
     public var taskId: Int?
     public var habitId: Int?
     public var fixed: Bool?
 
-    public init(id: Int, date: String, startTime: String?, minutes: Int, lifeAreaId: Int, kind: BlockKind, title: String) {
+    public init(id: Int, date: String, startTime: String?, minutes: Int, lifeAreaId: Int?, kind: BlockKind, title: String) {
         self.id = id; self.date = date; self.startTime = startTime; self.minutes = minutes
         self.lifeAreaId = lifeAreaId; self.kind = kind; self.title = title
     }
 }
 
 public struct AreaMinutes: Codable, Hashable, Sendable, Identifiable {
-    public var lifeAreaId: Int
+    public var lifeAreaId: Int?   // nulo = verificação
     public var name: String
     public var minutes: Int
-    public var id: Int { lifeAreaId }
-    public init(lifeAreaId: Int, name: String, minutes: Int) { self.lifeAreaId = lifeAreaId; self.name = name; self.minutes = minutes }
+    public var id: Int { lifeAreaId ?? -1 }
+    public init(lifeAreaId: Int?, name: String, minutes: Int) { self.lifeAreaId = lifeAreaId; self.name = name; self.minutes = minutes }
 }
 
 public struct Balance: Codable, Sendable, Equatable {
@@ -132,6 +132,53 @@ public struct DayPayload: Codable, Sendable {
     public var verification: Verification?
     public var alerts: [DayAlert]?
     public var agentMinutes: Int?
+    public var work: WorkLoad?
+}
+
+public struct WorkLoad: Codable, Sendable, Equatable {
+    public var limitMinutes: Int
+    public var plannedMinutes: Int
+    public var overMinutes: Int
+}
+
+public struct DaySettings: Codable, Sendable, Equatable {
+    public var sleepStart: String
+    public var sleepMinutes: Int
+    public var workLimitMinutes: Int
+    public var verificationSlots: [String]
+    public var verificationMinutes: Int
+}
+
+public struct HabitWeekDay: Codable, Hashable, Sendable {
+    public var date: String
+    public var scheduled: Bool
+    public var status: String?
+}
+public struct HabitWeekRow: Codable, Identifiable, Hashable, Sendable {
+    public var habitId: Int
+    public var name: String
+    public var days: [HabitWeekDay]
+    public var id: Int { habitId }
+}
+
+public struct FruitItem: Codable, Hashable, Sendable {
+    public var taskId: Int
+    public var title: String
+    public var completedBy: Assignee?
+}
+public struct FruitArea: Codable, Identifiable, Hashable, Sendable {
+    public var lifeAreaId: Int
+    public var name: String
+    public var color: String
+    public var delivered: Int
+    public var items: [FruitItem]
+    public var id: Int { lifeAreaId }
+}
+public struct FruitsWeek: Codable, Sendable {
+    public var start: String
+    public var end: String
+    public var total: Int
+    public var areas: [FruitArea]
 }
 
 public struct Habit: Codable, Identifiable, Hashable, Sendable {

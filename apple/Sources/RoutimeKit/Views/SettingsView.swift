@@ -24,6 +24,13 @@ struct SettingsView: View {
                     .disabled(email.isEmpty || password.isEmpty || URL(string: store.serverURL)?.host == nil)
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
+            Section("Carga e saldo") {
+                Stepper("Sono: \(Dates.hm(store.daySettings.sleepMinutes))", value: $store.daySettings.sleepMinutes, in: 240...720, step: 30)
+                Stepper("Limite de trabalho: \(Dates.hm(store.daySettings.workLimitMinutes))", value: $store.daySettings.workLimitMinutes, in: 120...720, step: 30)
+                Stepper("Verificação: \(Dates.hm(store.daySettings.verificationMinutes)) por bloco", value: $store.daySettings.verificationMinutes, in: 10...120, step: 5)
+                Text("Blocos de verificação: " + store.daySettings.verificationSlots.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
+                Button("Salvar carga e saldo") { Task { await store.saveSettings() } }.disabled(store.isDemo)
+            }
             Section {
                 Button("Testar conexão") { Task { await store.refresh(); message = store.error ?? "Conectado." } }
             }

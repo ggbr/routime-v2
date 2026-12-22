@@ -119,6 +119,17 @@ public struct APIClient: Sendable {
         let _: Empty = try await send("POST", "day/\(date)/close", body: B(leftovers: leftovers.map { L(taskId: $0.taskId, action: $0.action) }))
     }
 
+    // MARK: Semana e configurações
+
+    public func habitsWeek(start: String? = nil) async throws -> [HabitWeekRow] {
+        try await get("habits/week", query: start.map { [URLQueryItem(name: "start", value: $0)] } ?? [])
+    }
+    public func fruitsWeek(start: String? = nil) async throws -> FruitsWeek {
+        try await get("fruits/week", query: start.map { [URLQueryItem(name: "start", value: $0)] } ?? [])
+    }
+    public func daySettings() async throws -> DaySettings { try await get("settings/day") }
+    public func saveDaySettings(_ s: DaySettings) async throws -> DaySettings { try await send("PUT", "settings/day", body: s) }
+
     // MARK: Papéis
 
     public func createArea(name: String, color: String) async throws -> LifeArea {

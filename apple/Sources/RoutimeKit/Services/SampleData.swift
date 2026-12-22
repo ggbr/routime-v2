@@ -45,9 +45,9 @@ public enum SampleData {
     public static func balance(for blocks: [Block]) -> Balance {
         let reserved = min(1440, blocks.reduce(0) { $0 + $1.minutes })
         var byArea: [Int: Int] = [:]
-        for b in blocks { byArea[b.lifeAreaId, default: 0] += b.minutes }
-        let rows = byArea.map { AreaMinutes(lifeAreaId: $0.key, name: area($0.key).name, minutes: $0.value) }
-            .sorted { $0.lifeAreaId < $1.lifeAreaId }
+        for b in blocks { byArea[b.lifeAreaId ?? -1, default: 0] += b.minutes }
+        let rows = byArea.map { AreaMinutes(lifeAreaId: $0.key < 0 ? nil : $0.key, name: $0.key < 0 ? "Verificação" : area($0.key).name, minutes: $0.value) }
+            .sorted { $0.id < $1.id }
         return Balance(reserved: reserved, free: 1440 - reserved, byArea: rows)
     }
 
@@ -69,4 +69,21 @@ public enum SampleData {
         .init(id: 2, position: 1, type: .text, content: "Fechar o PR de turmas antes do almoço; urgência da Persona às 11h."),
         .init(id: 3, position: 2, type: .todo, content: "Ligar para o tesoureiro da igreja", checked: false),
     ]
+}
+
+extension SampleData {
+    public static let habitsWeek: [HabitWeekRow] = {
+        let days = (21...27).map { "2026-12-\($0)" }
+        func row(_ id: Int, _ name: String, _ sched: [Bool], _ st: [String?]) -> HabitWeekRow {
+            .init(habitId: id, name: name, days: zip(days, zip(sched, st)).map { .init(date: $0, scheduled: $1.0, status: $1.1) })
+        }
+        return [
+            row(1, "Correr", [true, true, false, true, false, true, false], ["done", "done", nil, "minimal", nil, nil, nil]),
+            row(2, "Ler 20 min", [true, true, true, true, true, true, true], ["done", "skipped", "done", "done", nil, nil, nil]),
+        ]
+    }()
+    public static let fruits = FruitsWeek(start: "2026-12-21", end: "2026-12-27", total: 3, areas: [
+        .init(lifeAreaId: 3, name: "Core", color: "#FF375F", delivered: 2, items: [.init(taskId: 1, title: "Revisar PR de turmas", completedBy: .me), .init(taskId: 5, title: "Filtro de relatórios", completedBy: .agent)]),
+        .init(lifeAreaId: 4, name: "Persona", color: "#32ADE6", delivered: 1, items: [.init(taskId: 2, title: "Urgência do cliente", completedBy: .me)]),
+    ])
 }

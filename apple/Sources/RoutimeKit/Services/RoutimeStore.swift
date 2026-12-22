@@ -16,6 +16,9 @@ public final class RoutimeStore {
     public var links: [QuickLink] = SampleData.links
     public var error: String?
     public var isLoading = false
+    public var habitsWeek: [HabitWeekRow] = SampleData.habitsWeek
+    public var fruits: FruitsWeek = SampleData.fruits
+    public var daySettings = DaySettings(sleepStart: "22:30", sleepMinutes: 480, workLimitMinutes: 390, verificationSlots: ["11:00", "16:00"], verificationMinutes: 30)
     public var demoChosen: Bool { didSet { UserDefaults.standard.set(demoChosen, forKey: "demoChosen") } }
     public var needsEntry: Bool { client == nil && !demoChosen }
 
@@ -58,6 +61,9 @@ public final class RoutimeStore {
             habits = (try? await client.habits()) ?? []
             board = try? await client.board()
             metrics = (try? await client.weeklyMetrics()) ?? metrics
+            habitsWeek = (try? await client.habitsWeek()) ?? habitsWeek
+            fruits = (try? await client.fruitsWeek()) ?? fruits
+            daySettings = (try? await client.daySettings()) ?? daySettings
             publishSnapshot()
             error = nil
         } catch {
@@ -85,6 +91,12 @@ public final class RoutimeStore {
             day.tasks.append(.init(id: id, lifeAreaId: d.lifeAreaId, area: area(d.lifeAreaId), title: d.title, urgency: d.urgency,
                                    weight: d.weight, estimateMinutes: d.minutes, scheduledFor: day.date))
         }
+    }
+
+    public func saveSettings() async {
+        guard let client else { return }
+        do { daySettings = try await client.saveDaySettings(daySettings); await refresh() }
+        catch { self.error = error.localizedDescription }
     }
 
     // MARK: Papéis
