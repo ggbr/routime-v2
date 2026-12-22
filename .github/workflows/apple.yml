@@ -1,0 +1,106 @@
+name: Apple apps
+
+on:
+  push:
+    branches: [claude/project-thread-ioeq4v]
+    paths: ['apple/**', '.github/workflows/apple.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      # Servidor Laravel real para os testes de integração do cliente Swift.
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/project-thread-0o3gld
+          path: server
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, sqlite, pdo_sqlite, curl, zip
+          coverage: none
+      - name: Subir o servidor
+        working-directory: server
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force --seed
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > ../server.log 2>&1 &
+          sleep 3
+          curl -s -o /dev/null -w "servidor: %{http_code}\n" http://127.0.0.1:8000/up || true
+
+      - name: Pacote RoutimeKit (build e testes, com servidor real)
+        working-directory: apple
+        env:
+          ROUTIME_URL: http://127.0.0.1:8000
+          ROUTIME_EMAIL: eu@routime.local
+          ROUTIME_PASSWORD: senha-de-desenvolvimento
+          ROUTIME_SHOTS: ${{ github.workspace }}/apple/shots
+        run: swift build && swift test
+      - name: Usar o Xcode mais novo (abas flutuantes de vidro no iPhone)
+        run: |
+          NEW=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$NEW" ]; then sudo xcode-select -s "$NEW"; fi
+          xcodebuild -version
+      - name: Gerar projeto Xcode
+        working-directory: apple
+        run: brew install xcodegen && xcodegen
+      - name: App Mac
+        working-directory: apple
+        run: xcodebuild -project Routime.xcodeproj -scheme Routime-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/mac build | tail -30
+      - name: App iPhone (simulador)
+        working-directory: apple
+        run: xcodebuild -project Routime.xcodeproj -scheme Routime-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/ios build | tail -30
+
+      - name: Capturas de tela (iPhone)
+        working-directory: apple
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"
+          xcrun simctl install "$UDID" build/ios/Build/Products/Debug-iphonesimulator/Routime.app
+          for theme in dark light; do
+            for s in today week areas agents; do
+              xcrun simctl launch --terminate-running-process "$UDID" br.routime.iphone -demoChosen YES -appearance $theme -screen $s
+              sleep 4
+              if [ "$theme" = dark ]; then n=iphone-$s; else n=iphone-$s-claro; fi
+              xcrun simctl io "$UDID" screenshot shots/$n.png
+            done
+          done
+      - name: Capturas de tela (Mac)
+        working-directory: apple
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          for s in today week areas habits agents metrics settings; do
+            open -n build/mac/Build/Products/Debug/Routime.app --args -demoChosen YES -screen $s
+            sleep 5
+            screencapture -x shots/mac-$s.png || true
+            pkill -x Routime || true
+            sleep 1
+          done
+      - name: Publicar capturas na branch claude/apple-shots
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/shots && mkdir /tmp/shots && cp apple/shots/*.png /tmp/shots/ 2>/dev/null || true
+          cp server.log /tmp/shots/server.log 2>/dev/null || true
+          cd /tmp/shots && git init -q && git checkout -q -b claude/apple-shots && git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "capturas $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" claude/apple-shots

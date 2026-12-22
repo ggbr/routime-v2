@@ -1,0 +1,64 @@
+# Gera Routime.xcodeproj com XcodeGen: `brew install xcodegen && cd apple && xcodegen`
+name: Routime
+options:
+  developmentLanguage: pt-BR
+  bundleIdPrefix: br.routime
+  deploymentTarget: { macOS: "15.0", iOS: "18.0" }
+packages:
+  RoutimeKit: { path: . }
+targets:
+  Routime-macOS:
+    type: application
+    platform: macOS
+    sources: [App/macOS]
+    entitlements:
+      path: App/macOS/Routime.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+    dependencies: [{ package: RoutimeKit }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.mac
+        PRODUCT_NAME: Routime
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: "O Routime controla a Música para tocar, pausar e trocar de faixa."
+  Routime-iOS:
+    type: application
+    platform: iOS
+    sources: [App/iOS]
+    dependencies:
+      - { package: RoutimeKit }
+      - { target: RoutimeWidgets }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Proteger o Routime com Face ID."
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: "Controlar a música tocando no seu iPhone."
+        PRODUCT_NAME: Routime
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO
+  RoutimeWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [App/Widgets]
+    dependencies: [{ package: RoutimeKit }]
+    info:
+      path: App/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Routime
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone.widgets
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
