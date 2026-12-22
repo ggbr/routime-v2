@@ -31,8 +31,8 @@ class TaskWorkflowTest extends TestCase
 
         $w = $this->getJson('/api/day')->assertOk()->json('workload');
         $this->assertSame(60, $w['mine']);
-        $this->assertSame(15, $w['review']);
-        $this->assertSame(75, $w['planned']);
+        $this->assertSame(10, $w['review']);
+        $this->assertSame(70, $w['planned']);
     }
 
     public function test_only_user_approves_and_executor_is_recorded(): void

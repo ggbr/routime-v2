@@ -10,7 +10,7 @@ Gestão pessoal de tarefas, hábitos e carga do dia, com delegação a agentes d
 ## Conceitos do servidor
 
 - **Áreas da vida** (Eu, Família, Igreja, Core, Persona...): toda tarefa pertence a uma.
-- **Tarefa** atribuída a `me` ou `agent`. Tarefa de agente pesa 0 na execução e entra na carga do dia só pelo tempo de revisão: 25% da estimativa, mínimo de 10 min.
+- **Tarefa** atribuída a `me` ou `agent`. Tarefa de agente pesa 0 na execução e entra na carga do dia só pelo tempo de revisão: um tempo fixo por tarefa delegada (padrão 10 min, `ROUTIME_AGENT_REVIEW_MINUTES`).
 - **Mini Kanban do agente:** `backlog → delegated → running → review → (rework | done)`. O agente move até `review`; só o usuário aprova (`done`) ou devolve (`rework`).
 - **Registro de execução:** cada mudança vira um `task_events`; `completed_by` guarda quem fez, para as métricas por área.
 
