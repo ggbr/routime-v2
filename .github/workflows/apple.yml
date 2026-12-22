@@ -1,0 +1,51 @@
+name: Apple apps
+
+on:
+  push:
+    branches: [claude/project-thread-ioeq4v]
+    paths: ['apple/**', '.github/workflows/apple.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pacote RoutimeKit (build e testes)
+        working-directory: apple
+        run: swift build && swift test
+      - name: Gerar projeto Xcode
+        working-directory: apple
+        run: brew install xcodegen && xcodegen
+      - name: App Mac
+        working-directory: apple
+        run: xcodebuild -project Routime.xcodeproj -scheme Routime-macOS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/mac build | tail -30
+      - name: App iPhone (simulador)
+        working-directory: apple
+        run: |
+          xcodebuild -project Routime.xcodeproj -scheme Routime-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/ios build | tail -30
+      - name: Capturas de tela
+        working-directory: apple
+        run: |
+          mkdir -p shots
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"
+          xcrun simctl install "$UDID" build/ios/Build/Products/Debug-iphonesimulator/Routime.app
+          xcrun simctl launch "$UDID" br.routime.iphone
+          sleep 6
+          xcrun simctl io "$UDID" screenshot shots/iphone-hoje.png
+          open build/mac/Build/Products/Debug/Routime.app || true
+          sleep 6
+          screencapture -x shots/mac-hoje.png || true
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: apple/shots
+          if-no-files-found: ignore
