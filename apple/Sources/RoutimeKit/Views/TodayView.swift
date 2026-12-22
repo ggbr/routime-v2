@@ -4,6 +4,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(RoutimeStore.self) private var store
     @State private var showingNew = false
+    @State private var showingClose = false
 
     var body: some View {
         GeometryReader { geo in
@@ -17,11 +18,16 @@ struct TodayView: View {
                     .keyboardShortcut("n", modifiers: .command)
             }
             ToolbarItem {
+                Button { showingClose = true } label: { Label("Fechar o dia", systemImage: "moon.stars") }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+            }
+            ToolbarItem {
                 Button { Task { await store.refresh() } } label: { Label("Atualizar", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
             }
         }
         .sheet(isPresented: $showingNew) { NewTaskSheet() }
+        .sheet(isPresented: $showingClose) { CloseDaySheet() }
         .task { await store.refresh() }
         .refreshable { await store.refresh() }
     }

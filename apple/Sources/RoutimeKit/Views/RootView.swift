@@ -1,13 +1,13 @@
 import SwiftUI
 
 public enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case today, agents, metrics, settings
+    case today, habits, agents, metrics, settings
     public var id: String { rawValue }
     var title: String {
-        switch self { case .today: "Hoje"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
+        switch self { case .today: "Hoje"; case .habits: "Hábitos"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
     }
     var icon: String {
-        switch self { case .today: "sun.max"; case .agents: "cpu"; case .metrics: "chart.bar"; case .settings: "gearshape" }
+        switch self { case .today: "sun.max"; case .habits: "leaf"; case .agents: "cpu"; case .metrics: "chart.bar"; case .settings: "gearshape" }
     }
 }
 
@@ -45,6 +45,7 @@ public struct RoutimeRoot: View {
     @ViewBuilder private func detail(_ s: AppSection) -> some View {
         switch s {
         case .today: TodayView()
+        case .habits: HabitsView()
         case .agents: AgentsView()
         case .metrics: MetricsView()
         case .settings: SettingsView()

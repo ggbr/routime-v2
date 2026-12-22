@@ -116,6 +116,24 @@ public final class RoutimeStore {
         }
     }
 
+    // MARK: Hábitos e fechar o dia
+
+    public func logHabit(_ habit: Habit, status: String) async {
+        guard let client else { return }
+        do { try await client.logHabit(habit.id, date: today, status: status); await refresh() }
+        catch { self.error = error.localizedDescription }
+    }
+
+    /// Fecha o dia: o que sobrou vai para amanhã, para a semana ou é descartado.
+    public func closeDay(leftovers: [(taskId: Int, action: String)]) async {
+        if let client {
+            do { try await client.closeDay(today, leftovers: leftovers); await refresh() }
+            catch { self.error = error.localizedDescription }
+        } else {
+            day.closed = true
+        }
+    }
+
     // MARK: Diário
 
     public func addDiaryBlock(_ type: DiaryBlockType = .text, content: String = "") async {
