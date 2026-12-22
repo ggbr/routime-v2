@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// Foco com cronômetro regressivo (pomodoro simples).
 struct FocusCard: View {

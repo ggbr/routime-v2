@@ -30,6 +30,7 @@ jobs:
         run: |
           xcodebuild -project Routime.xcodeproj -scheme Routime-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/ios build | tail -30
       - name: Capturas de tela
+        timeout-minutes: 5
         working-directory: apple
         run: |
           mkdir -p shots
@@ -39,9 +40,6 @@ jobs:
           xcrun simctl launch "$UDID" br.routime.iphone
           sleep 6
           xcrun simctl io "$UDID" screenshot shots/iphone-hoje.png
-          open build/mac/Build/Products/Debug/Routime.app || true
-          sleep 6
-          screencapture -x shots/mac-hoje.png || true
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
