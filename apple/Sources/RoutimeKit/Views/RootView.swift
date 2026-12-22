@@ -13,10 +13,10 @@ public enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
 /// Raiz compartilhada: barra lateral no Mac, abas no iPhone.
 public struct RoutimeRoot: View {
-    @State private var store = RoutimeStore()
+    @State private var store: RoutimeStore
     @State private var selection: AppSection? = .today
 
-    public init() {}
+    public init(store: RoutimeStore) { _store = State(initialValue: store) }
 
     public var body: some View {
         Group {

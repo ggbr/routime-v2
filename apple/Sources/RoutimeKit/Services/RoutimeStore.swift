@@ -55,10 +55,17 @@ public final class RoutimeStore {
             habits = (try? await client.habits()) ?? []
             board = try? await client.board()
             metrics = (try? await client.weeklyMetrics()) ?? metrics
+            publishSnapshot()
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    public func publishSnapshot() {
+        SharedSnapshot(freeMinutes: day.balance.free,
+                       nextTasks: myTasks.filter { !$0.isDone }.prefix(3).map(\.title),
+                       verifyCount: agentTasks(in: .verify).count).save()
     }
 
     // MARK: Tarefas

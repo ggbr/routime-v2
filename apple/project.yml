@@ -9,7 +9,7 @@ targets:
   Routime-macOS:
     type: application
     platform: macOS
-    sources: [App/Shared]
+    sources: [App/macOS]
     dependencies: [{ package: RoutimeKit }]
     settings:
       base:
@@ -23,11 +23,14 @@ targets:
   Routime-iOS:
     type: application
     platform: iOS
-    sources: [App/Shared]
-    dependencies: [{ package: RoutimeKit }]
+    sources: [App/iOS]
+    dependencies:
+      - { package: RoutimeKit }
+      - { target: RoutimeWidgets }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         PRODUCT_NAME: Routime
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
@@ -35,3 +38,19 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO
+  RoutimeWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [App/Widgets]
+    dependencies: [{ package: RoutimeKit }]
+    info:
+      path: App/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Routime
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone.widgets
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES

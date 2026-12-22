@@ -1,5 +1,8 @@
 import SwiftUI
 import Combine
+#if os(iOS)
+import ActivityKit
+#endif
 
 /// Foco com cronômetro regressivo (pomodoro simples).
 struct FocusCard: View {
@@ -13,9 +16,9 @@ struct FocusCard: View {
             Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
                 .font(.system(size: 40, weight: .semibold, design: .rounded)).monospacedDigit()
             HStack {
-                Button(running ? "Pausar" : "Iniciar") { running.toggle() }
+                Button(running ? "Pausar" : "Iniciar") { running.toggle(); updateActivity() }
                     .buttonStyle(.borderedProminent)
-                Button("Zerar") { running = false; remaining = minutes * 60 }
+                Button("Zerar") { running = false; remaining = minutes * 60; updateActivity() }
                 Spacer()
                 Picker("Minutos", selection: $minutes) {
                     ForEach([15, 25, 45, 60], id: \.self) { Text("\($0) min").tag($0) }
@@ -26,8 +29,22 @@ struct FocusCard: View {
         }
         .onReceive(tick) { _ in
             guard running else { return }
-            if remaining > 0 { remaining -= 1 } else { running = false }
+            if remaining > 0 { remaining -= 1 } else { running = false; updateActivity() }
         }
+    }
+
+    /// Inicia ou encerra a atividade ao vivo (Ilha Dinâmica) no iPhone.
+    private func updateActivity() {
+        #if os(iOS)
+        Task {
+            for a in Activity<FocusAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            if running {
+                let end = Date().addingTimeInterval(TimeInterval(remaining))
+                _ = try? Activity.request(attributes: FocusAttributes(title: "Foco"),
+                                          content: .init(state: .init(endsAt: end), staleDate: end))
+            }
+        }
+        #endif
     }
 }
 
