@@ -6,6 +6,7 @@ public enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Seção inicial; `-screen agents` na linha de comando abre direto nela (usado nas capturas de tela).
     static var launch: AppSection { AppSection(rawValue: UserDefaults.standard.string(forKey: "screen") ?? "") ?? .today }
     /// iPhone: Dia, Semana, Papéis e Agentes. Hábitos, Diário, Métricas e Ajustes ficam dentro delas.
+    static let sidebar: [AppSection] = [.today, .week, .areas, .habits, .diary, .agents, .settings]
     static let phoneTabs: [AppSection] = [.today, .week, .areas, .agents]
     var title: String {
         switch self { case .today: "Hoje"; case .week: "Semana"; case .areas: "Papéis"; case .habits: "Hábitos"; case .diary: "Diário"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
@@ -26,7 +27,7 @@ public struct RoutimeRoot: View {
         Group {
             #if os(macOS)
             NavigationSplitView {
-                List(AppSection.allCases, selection: Binding<AppSection?>(get: { store.section }, set: { if let v = $0 { store.section = v } })) { s in
+                List(AppSection.sidebar, selection: Binding<AppSection?>(get: { store.section }, set: { if let v = $0 { store.section = v } })) { s in
                     Label(s.title, systemImage: s.icon).tag(s)
                 }
                 .navigationSplitViewColumnWidth(min: 160, ideal: 180)
@@ -60,7 +61,6 @@ public struct RoutimeRoot: View {
     @ViewBuilder private func phoneDetail(_ s: AppSection) -> some View {
         switch s {
         case .areas: SegmentedHost(options: [(AppSection.areas, "Papéis"), (.habits, "Hábitos"), (.diary, "Diário")]) { detail($0) }
-        case .week: SegmentedHost(options: [(AppSection.week, "Árvore"), (.metrics, "Colher")]) { detail($0) }
         default: detail(s)
         }
     }
@@ -68,7 +68,7 @@ public struct RoutimeRoot: View {
     @ViewBuilder private func detail(_ s: AppSection) -> some View {
         switch s {
         case .today: TodayView()
-        case .week: WeekTreeView()
+        case .week: WeekHost()
         case .areas: AreasView()
         case .habits: HabitsView()
         case .diary: DiaryTabView()

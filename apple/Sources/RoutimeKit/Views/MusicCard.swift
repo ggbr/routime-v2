@@ -10,15 +10,18 @@ struct MusicCard: View {
     private let poll = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        Card("Música", systemImage: "music.note") {
-            Text(title).lineLimit(1)
-            HStack(spacing: 18) {
-                Button { send(.previous) } label: { Image(systemName: "backward.fill") }
-                Button { send(.playPause) } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
-                Button { send(.next) } label: { Image(systemName: "forward.fill") }
-            }
-            .buttonStyle(.borderless).font(.title3)
+        HStack(spacing: 12) {
+            Image(systemName: "music.note").foregroundStyle(.secondary)
+            Text(title).lineLimit(1).font(.callout)
+            Spacer()
+            Button { send(.previous) } label: { Image(systemName: "backward.fill") }
+            Button { send(.playPause) } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
+            Button { send(.next) } label: { Image(systemName: "forward.fill") }
         }
+        .buttonStyle(.borderless)
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onAppear { refresh() }
         .onReceive(poll) { _ in refresh() }
     }

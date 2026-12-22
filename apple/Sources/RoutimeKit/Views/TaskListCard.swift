@@ -9,17 +9,16 @@ struct TaskRow: View {
             Button(action: onToggle) {
                 Image(systemName: task.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(task.isDone ? Color.accentColor : .secondary)
+                    .foregroundStyle(task.isDone ? Color.green : .secondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(task.isDone ? "Reabrir" : "Concluir")
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).strikethrough(task.isDone).foregroundStyle(task.isDone ? .secondary : .primary)
                 HStack(spacing: 6) {
                     AreaDot(area: task.area)
                     Text(task.area?.name ?? "").font(.caption).foregroundStyle(.secondary)
-                    Text("· \(Dates.hm(task.minutes))").font(.caption).foregroundStyle(.secondary)
-                    if task.weight == .high { Image(systemName: "flame.fill").font(.caption).foregroundStyle(.orange) }
+                    Text(Dates.clock(task.minutes)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -28,6 +27,7 @@ struct TaskRow: View {
     }
 }
 
+/// Agora, Depois, Com agentes e Feito num painel só.
 struct TaskListCard: View {
     @Environment(RoutimeStore.self) private var store
     var onNew: () -> Void
@@ -37,24 +37,35 @@ struct TaskListCard: View {
     private var later: [RoutimeTask] { open.filter { !($0.urgency == .now || $0.weight == .high) } }
 
     var body: some View {
-        group("Agora", systemImage: "bolt", now)
-        group("Depois", systemImage: "clock", later)
-        Card("Com agentes", systemImage: "cpu") {
-            let tasks = store.agentTasks.filter { $0.agentStage != .ok && !$0.isDone }
-            if tasks.isEmpty { Text("Nada delegado hoje.").foregroundStyle(.secondary) }
-            ForEach(tasks) { t in
-                HStack { AreaDot(area: t.area); Text(t.title).lineLimit(1); Spacer()
-                    Text(t.agentStage?.title ?? "").font(.caption).foregroundStyle(t.agentStage == .verify ? .orange : .secondary) }
+        VStack(alignment: .leading, spacing: 10) {
+            section("Agora", now)
+            section("Depois", later)
+            VStack(alignment: .leading, spacing: 4) {
+                header("Com agentes")
+                let tasks = store.agentTasks.filter { $0.agentStage != .ok && !$0.isDone }
+                if tasks.isEmpty { Text("Nada delegado hoje.").font(.callout).foregroundStyle(.tertiary) }
+                ForEach(tasks) { t in
+                    HStack { AreaDot(area: t.area); Text(t.title).lineLimit(1); Spacer()
+                        Text(t.agentStage?.title ?? "").font(.caption).foregroundStyle(t.agentStage == .verify ? .orange : .secondary) }
+                }
             }
+            let done = store.myTasks.filter { $0.isDone }
+            if !done.isEmpty { section("Feito", done) }
+            Button(action: onNew) { Label("Nova tarefa", systemImage: "plus") }.buttonStyle(.borderless)
         }
-        let done = store.myTasks.filter { $0.isDone }
-        if !done.isEmpty { group("Feito", systemImage: "checkmark.circle", done) }
-        Button(action: onNew) { Label("Nova tarefa", systemImage: "plus") }.buttonStyle(.borderless)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    @ViewBuilder private func group(_ title: String, systemImage: String, _ tasks: [RoutimeTask]) -> some View {
-        Card(title, systemImage: systemImage) {
-            if tasks.isEmpty { Text("Nada aqui.").foregroundStyle(.secondary) }
+    private func header(_ t: String) -> some View {
+        Text(t).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private func section(_ title: String, _ tasks: [RoutimeTask]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            header(title)
+            if tasks.isEmpty { Text("Nada aqui.").font(.callout).foregroundStyle(.tertiary) }
             ForEach(tasks) { task in
                 TaskRow(task: task) { Task { await store.toggle(task) } }
                     .contextMenu {

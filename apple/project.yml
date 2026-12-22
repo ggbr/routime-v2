@@ -1,6 +1,7 @@
 # Gera Routime.xcodeproj com XcodeGen: `brew install xcodegen && cd apple && xcodegen`
 name: Routime
 options:
+  developmentLanguage: pt-BR
   bundleIdPrefix: br.routime
   deploymentTarget: { macOS: "15.0", iOS: "18.0" }
 packages:

@@ -24,7 +24,11 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let open = UNNotificationAction(identifier: "open-agents", title: "Ver entregas", options: [.foreground])
         let later = UNNotificationAction(identifier: "later", title: "Mais tarde", options: [])
         center.setNotificationCategories([UNNotificationCategory(identifier: "verify", actions: [open, later], intentIdentifiers: [], options: [])])
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    /// Pede permissão só quando o primeiro foco começa.
+    public func requestAuthorization() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     /// Reagenda um aviso diário em cada horário "HH:MM" de verificação.

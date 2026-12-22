@@ -10,22 +10,26 @@ extension Color {
                   blue: Double(v & 0xFF) / 255, opacity: 1)
     }
 
-    /// Fundo de janela nativo de cada plataforma.
-    static var windowBackground: Color {
+    static func adaptive(light: Color, dark: Color) -> Color {
         #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
+        Color(nsColor: NSColor(name: nil) { ap in ap.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(dark) : NSColor(light) })
         #else
-        Color(uiColor: .systemGroupedBackground)
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })
         #endif
     }
 
-    /// Fundo de cartão nativo de cada plataforma.
-    static var cardBackground: Color {
+    /// Janela: cinza do sistema no claro, #1E1E20 no escuro.
+    static var windowBackground: Color {
         #if os(macOS)
-        Color(nsColor: .controlBackgroundColor)
+        adaptive(light: Color(nsColor: .windowBackgroundColor), dark: Color(hex: "#1E1E20"))
         #else
-        Color(uiColor: .secondarySystemGroupedBackground)
+        adaptive(light: Color(uiColor: .systemGroupedBackground), dark: Color(hex: "#1E1E20"))
         #endif
+    }
+
+    /// Cartão: branco opaco no claro; no escuro, branco a 5% sobre a janela (mais claro que o fundo).
+    static var cardBackground: Color {
+        adaptive(light: .white, dark: Color(hex: "#2A2A2D"))
     }
 }
 
@@ -50,7 +54,7 @@ struct Card<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -63,7 +67,7 @@ struct AreaDot: View {
 
 /// Fundo de caderno com linhas, inspirado no sistema web de referência.
 struct RuledPaper: View {
-    var spacing: CGFloat = 28
+    var spacing: CGFloat = 30
     var body: some View {
         Canvas { ctx, size in
             var y = spacing

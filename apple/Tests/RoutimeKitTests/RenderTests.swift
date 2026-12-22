@@ -15,7 +15,8 @@ final class RenderTests: XCTestCase {
 
         let screens: [(String, AnyView)] = [
             ("today", AnyView(TodayView())),
-            ("week", AnyView(WeekTreeView())),
+            ("week", AnyView(WeekHost())),
+            ("tree", AnyView(WeekTreeView())),
             ("areas", AnyView(AreasView())),
             ("habits", AnyView(HabitsView())),
             ("diary", AnyView(DiaryTabView())),

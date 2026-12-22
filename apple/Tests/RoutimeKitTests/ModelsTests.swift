@@ -35,7 +35,9 @@ final class ModelsTests: XCTestCase {
     }
 
     func testHm() {
-        XCTAssertEqual(Dates.hm(90), "1 h 30 min")
+        XCTAssertEqual(Dates.hm(90), "1h30")
+        XCTAssertEqual(Dates.clock(45), "0:45")
+        XCTAssertEqual(Dates.monday("2026-12-22"), "2026-12-21")
         XCTAssertEqual(Dates.hm(45), "45 min")
     }
 }

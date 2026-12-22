@@ -13,7 +13,10 @@ struct TodayView: View {
             if geo.size.width > 900 { wide } else { compact }
         }
         .background(Color.windowBackground)
-        .navigationTitle("Hoje")
+        .navigationTitle(Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
             ToolbarItem {
                 Button { showingNew = true } label: { Label("Nova tarefa", systemImage: "plus") }
@@ -24,18 +27,29 @@ struct TodayView: View {
                 Button { showingSettings = true } label: { Label("Ajustes", systemImage: "gearshape") }
             }
             #endif
+            #if os(macOS)
             ToolbarItem {
                 Button { showingDisruption = true } label: { Label("Imprevisto", systemImage: "bolt") }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
             }
+            #else
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Imprevisto", systemImage: "bolt") { showingDisruption = true }
+                    Button("Atualizar", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
+                } label: { Label("Mais", systemImage: "ellipsis.circle") }
+            }
+            #endif
             ToolbarItem {
                 Button { showingClose = true } label: { Label("Fechar o dia", systemImage: "moon.stars") }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
             }
+            #if os(macOS)
             ToolbarItem {
                 Button { Task { await store.refresh() } } label: { Label("Atualizar", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
             }
+            #endif
         }
         .sheet(isPresented: $showingNew) { NewTaskSheet() }
         .sheet(isPresented: $showingClose) { CloseDaySheet() }
@@ -47,8 +61,9 @@ struct TodayView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.title2.weight(.semibold))
+            #if os(macOS)
+            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide)).font(.title2.weight(.semibold))
+            #endif
             if store.isDemo {
                 Label("Modo demonstração. Configure o servidor em Ajustes.", systemImage: "info.circle")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -60,46 +75,50 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Coluna esquerda: foco preso a uma tarefa, listas num painel só, música em uma linha, barra do saldo.
     private var left: some View {
-        VStack(spacing: 14) {
-            BalanceCard(balance: store.day.balance, agentMinutes: store.day.agentMinutes, areas: store.areas)
+        VStack(spacing: 12) {
+            FocusCard()
             TaskListCard { showingNew = true }
+            MusicLine()
+            BalanceCard(balance: store.day.balance, agentMinutes: store.day.agentMinutes, areas: store.areas)
         }
     }
 
-    private var right: some View {
-        VStack(spacing: 14) {
-            FocusCard()
-            MusicCard()
-            VerificationCard()
-            LinksCard()
-        }
-    }
+    private var right: some View { HandPanel() }
 
     private var wide: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             header
-            HStack(alignment: .top, spacing: 14) {
-                ScrollView { left }.frame(width: 320)
+            HStack(alignment: .top, spacing: 12) {
+                ScrollView { left }.frame(width: 340)
                 DiaryView()
-                ScrollView { right }.frame(width: 300)
+                ScrollView { right }.frame(width: 260)
             }
         }
         .padding(16)
     }
 
+    @State private var phoneTab = 0
+
+    /// iPhone: seletor Mesa, Diário, À mão.
     private var compact: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                header
-                FocusCard()
-                MusicCard()
-                left
-                DiaryView().frame(minHeight: 320)
-                VerificationCard()
-                LinksCard()
+        VStack(spacing: 0) {
+            Picker("", selection: $phoneTab) {
+                Text("Mesa").tag(0); Text("Diário").tag(1); Text("À mão").tag(2)
             }
-            .padding(16)
+            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.top, 8)
+            ScrollView {
+                VStack(spacing: 12) {
+                    header
+                    switch phoneTab {
+                    case 0: left
+                    case 1: DiaryView().frame(minHeight: 520)
+                    default: right
+                    }
+                }
+                .padding(16)
+            }
         }
     }
 }

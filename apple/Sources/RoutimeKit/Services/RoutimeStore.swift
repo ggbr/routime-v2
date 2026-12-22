@@ -16,6 +16,11 @@ public final class RoutimeStore {
     public var links: [QuickLink] = SampleData.links
     public var error: String?
     public var isLoading = false
+    public var diaryDate: String = Dates.string()
+    public var focusTaskId: Int?
+    public var reminder: String { didSet { UserDefaults.standard.set(reminder, forKey: "reminder") } }
+    public var weekPlan: [DayLoad] = []
+    public var diaryTimes: [String: String] { didSet { UserDefaults.standard.set(diaryTimes, forKey: "diaryTimes") } }
     public var biometricLock: Bool { didSet { UserDefaults.standard.set(biometricLock, forKey: "biometricLock") } }
     public var locked = false
     public var section: AppSection = AppSection.launch
@@ -45,6 +50,8 @@ public final class RoutimeStore {
         token = d.string(forKey: "token") ?? ""
         demoChosen = d.bool(forKey: "demoChosen")
         biometricLock = d.bool(forKey: "biometricLock")
+        reminder = d.string(forKey: "reminder") ?? ""
+        diaryTimes = (d.dictionary(forKey: "diaryTimes") as? [String: String]) ?? [:]
         locked = d.bool(forKey: "biometricLock")
         let date = Dates.string()
         let blocks = SampleData.blocks(date: date)
@@ -194,6 +201,8 @@ public final class RoutimeStore {
 
     public func unlock() async { if await Biometrics.unlock() { locked = false } }
 
+    public var focusTask: RoutimeTask? { myTasks.first { $0.id == focusTaskId } ?? myTasks.first { !$0.isDone } }
+
     public func publishSnapshot() {
         SharedSnapshot(freeMinutes: day.balance.free,
                        nextTasks: myTasks.filter { !$0.isDone }.prefix(3).map(\.title),
@@ -277,11 +286,42 @@ public final class RoutimeStore {
 
     public func addDiaryBlock(_ type: DiaryBlockType = .text, content: String = "") async {
         if let client {
-            do { diary.append(try await client.addDiaryBlock(today, type: type, content: content)) }
+            do { let b = try await client.addDiaryBlock(diaryDate, type: type, content: content); diary.append(b); stamp(b.id) }
             catch { self.error = error.localizedDescription }
         } else {
-            diary.append(.init(id: (diary.map(\.id).max() ?? 0) + 1, position: diary.count, type: type, content: content))
+            let b = DiaryBlock(id: (diary.map(\.id).max() ?? 0) + 1, position: diary.count, type: type, content: content)
+            diary.append(b); stamp(b.id)
         }
+    }
+
+    private func stamp(_ id: Int) {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        diaryTimes["\(diaryDate)#\(id)"] = f.string(from: .now)
+    }
+
+    public func diaryTime(_ b: DiaryBlock) -> String? { diaryTimes["\(diaryDate)#\(b.id)"] }
+
+    /// Dia anterior ou seguinte do diário.
+    public func shiftDiary(_ days: Int) async {
+        diaryDate = Dates.shift(diaryDate, days: days)
+        if let client { diary = (try? await client.diary(diaryDate).blocks) ?? [] }
+        else if diaryDate != today { diary = [] } else { diary = SampleData.diary }
+    }
+
+    public func loadWeekPlan() async {
+        let monday = Dates.monday(today)
+        var rows: [DayLoad] = []
+        for i in 0..<7 {
+            let d = Dates.shift(monday, days: i)
+            if let client, let p = try? await client.day(d) {
+                let planned = p.work?.plannedMinutes ?? p.tasks.reduce(0) { $0 + $1.minutes }
+                rows.append(.init(date: d, planned: planned, limit: p.work?.limitMinutes ?? daySettings.workLimitMinutes))
+            } else {
+                let demo = [300, 390, 450, 280, 240, 90, 0]
+                rows.append(.init(date: d, planned: demo[i], limit: daySettings.workLimitMinutes))
+            }
+        }
+        weekPlan = rows
     }
 
     public func saveDiaryBlock(_ block: DiaryBlock) async {

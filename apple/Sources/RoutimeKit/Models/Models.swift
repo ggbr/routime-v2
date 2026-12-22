@@ -266,3 +266,11 @@ public struct DiaryHit: Codable, Identifiable, Hashable, Sendable {
     public var snippet: String
     public var id: Int { blockId }
 }
+
+public struct DayLoad: Identifiable, Hashable, Sendable {
+    public var date: String
+    public var planned: Int
+    public var limit: Int
+    public var id: String { date }
+    public var over: Bool { planned > limit }
+}

@@ -6,7 +6,7 @@ public enum SampleData {
         .init(id: 1, name: "Sono", slug: "sono", color: "#8E8E93", position: 0),
         .init(id: 2, name: "Eu", slug: "eu", color: "#30D158", position: 1),
         .init(id: 3, name: "Core", slug: "core", color: "#FF375F", position: 2),
-        .init(id: 4, name: "Persona", slug: "persona", color: "#32ADE6", position: 3),
+        .init(id: 4, name: "Persona", slug: "persona", color: "#00C8D6", position: 3),
         .init(id: 5, name: "Casa", slug: "casa", color: "#FF9F0A", position: 4),
         .init(id: 6, name: "Igreja", slug: "igreja", color: "#5E5CE6", position: 5),
     ]

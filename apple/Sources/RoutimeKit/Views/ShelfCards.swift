@@ -4,27 +4,53 @@ import Combine
 import ActivityKit
 #endif
 
-/// Foco com cronômetro regressivo (pomodoro simples).
+/// Foco preso a uma tarefa: papel, nome, cronômetro, progresso, Pausar e Concluir.
 struct FocusCard: View {
+    @Environment(RoutimeStore.self) private var store
     @State private var minutes = 25
     @State private var remaining = 25 * 60
     @State private var running = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
+        let task = store.focusTask
         Card("Foco", systemImage: "timer") {
-            Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
-                .font(.system(size: 40, weight: .semibold, design: .rounded)).monospacedDigit()
-            HStack {
-                Button(running ? "Pausar" : "Iniciar") { running.toggle(); updateActivity() }
-                    .buttonStyle(.borderedProminent)
-                Button("Zerar") { running = false; remaining = minutes * 60; updateActivity() }
-                Spacer()
-                Picker("Minutos", selection: $minutes) {
-                    ForEach([15, 25, 45, 60], id: \.self) { Text("\($0) min").tag($0) }
+            Menu {
+                ForEach(store.myTasks.filter { !$0.isDone }) { t in
+                    Button(t.title) { store.focusTaskId = t.id }
                 }
-                .labelsHidden().fixedSize()
-                .onChange(of: minutes) { _, new in if !running { remaining = new * 60 } }
+            } label: {
+                HStack(spacing: 6) {
+                    AreaDot(area: task?.area)
+                    Text(task?.title ?? "Escolher tarefa").lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                }
+            }
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            #endif
+            .fixedSize()
+            Text(String(format: "%d:%02d", remaining / 60, remaining % 60))
+                .font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit()
+            HStack {
+                Text("de \(minutes):00").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Picker("Minutos", selection: $minutes) { ForEach([15, 25, 45, 60], id: \.self) { Text("\($0) min").tag($0) } }
+                    .labelsHidden().fixedSize()
+                    .onChange(of: minutes) { _, new in if !running { remaining = new * 60 } }
+            }
+            ProgressView(value: Double(minutes * 60 - remaining), total: Double(minutes * 60))
+            HStack {
+                Button(running ? "Pausar" : "Iniciar") {
+                    if !running { Notifier.shared.requestAuthorization() }
+                    running.toggle(); updateActivity()
+                }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                Button("Concluir") {
+                    if let task { Task { await store.toggle(task) } }
+                    running = false; remaining = minutes * 60; updateActivity()
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(task == nil)
             }
         }
         .onReceive(tick) { _ in
@@ -36,11 +62,12 @@ struct FocusCard: View {
     /// Inicia ou encerra a atividade ao vivo (Ilha Dinâmica) no iPhone.
     private func updateActivity() {
         #if os(iOS)
+        let title = store.focusTask?.title ?? "Foco"
         Task {
             for a in Activity<FocusAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
             if running {
                 let end = Date().addingTimeInterval(TimeInterval(remaining))
-                _ = try? Activity.request(attributes: FocusAttributes(title: "Foco"),
+                _ = try? Activity.request(attributes: FocusAttributes(title: title),
                                           content: .init(state: .init(endsAt: end), staleDate: end))
             }
         }
@@ -48,42 +75,55 @@ struct FocusCard: View {
     }
 }
 
-struct LinksCard: View {
+/// Painel único "À mão": atalhos (⌥1…), cofre, lembrete.
+struct HandPanel: View {
     @Environment(RoutimeStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @State private var showingVault = false
+    @State private var showingLinks = false
 
     var body: some View {
+        @Bindable var store = store
         Card("À mão", systemImage: "link") {
-            ForEach(store.links) { link in
-                Button {
-                    if let url = URL(string: link.url) { openURL(url) }
-                } label: {
-                    HStack { Text(link.title); Spacer(); Image(systemName: "arrow.up.right").font(.caption) }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(store.links.prefix(9).enumerated()), id: \.element.id) { i, link in
+                    Button { if let url = URL(string: link.url) { openURL(url) } } label: {
+                        HStack { Text(link.title); Spacer(); Text("⌥\(i + 1)").font(.caption).foregroundStyle(.secondary) }
+                    }
+                    .buttonStyle(.plain)
+                    #if os(macOS)
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .option)
+                    #endif
                 }
-                .buttonStyle(.plain)
-                .padding(.vertical, 2)
             }
+            Divider()
+            Button { showingVault = true } label: { Label("Cofre", systemImage: "lock") }.buttonStyle(.plain)
+            Divider()
+            Label("Lembrete", systemImage: "bell").font(.subheadline).foregroundStyle(.secondary)
+            TextField("Anote algo para não esquecer", text: $store.reminder, axis: .vertical).textFieldStyle(.plain)
         }
+        .sheet(isPresented: $showingVault) { NavigationStack { VaultView() }.environment(store).frame(minWidth: 380, minHeight: 360) }
     }
 }
 
-/// O que está esperando verificação dos agentes.
+/// Música em uma linha.
+struct MusicLine: View { var body: some View { MusicCard() } }
+
+/// O que está esperando verificação dos agentes (usado na tela de Agentes).
 struct VerificationCard: View {
     @Environment(RoutimeStore.self) private var store
 
     var body: some View {
         let waiting = store.agentTasks(in: .verify)
         Card("Para verificar", systemImage: "eye") {
-            if waiting.isEmpty {
-                Text("Nada esperando por você.").foregroundStyle(.secondary)
-            }
+            if waiting.isEmpty { Text("Nada esperando por você.").foregroundStyle(.secondary) }
             ForEach(waiting) { task in
                 HStack {
                     AreaDot(area: task.area)
                     Text(task.title).lineLimit(2)
                     Spacer()
-                    Button("Ok") { Task { await store.approve(task) } }.buttonStyle(.borderedProminent).controlSize(.small)
-                    Button("Devolver") { Task { await store.giveBack(task, reason: "Ajustar") } }.controlSize(.small)
+                    Button("Ok") { Task { await store.approve(task) } }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
+                    Button("Devolver") { Task { await store.giveBack(task, reason: "Ajustar") } }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
                 }
             }
         }

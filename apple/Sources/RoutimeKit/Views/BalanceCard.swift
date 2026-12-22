@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// Saldo de 24h: quanto já está reservado e para onde (área da vida) está indo.
+/// Saldo de 24h: só a barra por área e "X livres". A lista detalhada fica na tela de Semana/Papéis.
 struct BalanceCard: View {
     var balance: Balance
     var agentMinutes: Int?
     var areas: [LifeArea]
 
     var body: some View {
-        Card("Saldo de hoje", systemImage: "hourglass") {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Dates.hm(balance.free)).font(.system(.title, design: .rounded, weight: .semibold))
-                Text("livres de 24 h").foregroundStyle(.secondary)
-                Spacer()
-            }
+        VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
                 HStack(spacing: 1) {
                     ForEach(balance.byArea) { row in
@@ -25,22 +20,16 @@ struct BalanceCard: View {
                 .clipShape(Capsule())
                 .background(Capsule().fill(.quaternary))
             }
-            .frame(height: 10)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(balance.byArea) { row in
-                    HStack {
-                        AreaDot(area: areas.first { $0.id == row.lifeAreaId })
-                        Text(row.name).font(.callout)
-                        Spacer()
-                        Text(Dates.hm(row.minutes)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    }
+            .frame(height: 8)
+            HStack {
+                Text("\(Dates.hm(balance.free)) livres").font(.footnote.weight(.medium)).monospacedDigit()
+                Spacer()
+                if let agentMinutes, agentMinutes > 0 {
+                    Label("agentes \(Dates.hm(agentMinutes))", systemImage: "cpu").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if let agentMinutes, agentMinutes > 0 {
-                Divider()
-                Label("Agentes trabalhando: \(Dates.hm(agentMinutes)) (fora do seu saldo)", systemImage: "cpu")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
         }
+        .padding(14)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
