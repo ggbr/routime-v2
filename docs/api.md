@@ -33,7 +33,7 @@ Objeto: `{id, name, slug, color, position, archived}`. Padrão semeado: Sono, Eu
 
 ## Tarefas `/tasks`
 Objeto: `{id, life_area_id, area?, title, notes, assignee, status, agent_stage, urgency, weight, fixed, estimate_minutes, briefing, done_criteria, checklist[], briefing_minutes, verify_minutes, scheduled_for, starts_at, completed_by, completed_by_name, completed_at, returned_count, events?[]}`
-- `GET /tasks?assignee&agent_stage&date&area_id&status&inbox=1`
+- `GET /tasks?assignee&agent_stage&date&area_id&status&inbox=1` (`date` lista as tarefas marcadas para aquele dia, qualquer dia; `inbox=1` lista as sem dia). Arrastar na Semana = `PATCH /tasks/{id} {scheduled_for: "YYYY-MM-DD"|null}`: o bloco no saldo acompanha o novo dia; `null` devolve para a caixa de entrada.
 - `POST /tasks {life_area_id, title, notes?, urgency?, weight?, fixed?, estimate_minutes?, scheduled_for?, starts_at?}` (assignee `agent` ao criar já cria em `to_delegate`)
 - `GET /tasks/{id}` (com `events`), `PATCH /tasks/{id}`, `DELETE /tasks/{id}`
 - `POST /tasks/{id}/complete` (só tarefa sua), `POST /tasks/{id}/reopen`
@@ -88,12 +88,12 @@ No `/day`, quando o dia estoura (`free < 0`), `suggest_minimal` lista os hábito
 - `GET /diary/{date}` → `{date, closed_at, blocks: [{id, position, type, content, checked, task_id}]}` (cria a página sob demanda)
 - `POST /diary/{date}/blocks {type, content?, position?}` · `PATCH /diary/blocks/{id}` · `DELETE /diary/blocks/{id}` · `POST /diary/{date}/reorder {ids: []}`
 - `GET /diary/search?q=&from=&to=` (texto; busca por sentido ainda não) busca por texto → `[{date, block_id, snippet}]`
-- `GET /diary/{date}/similar` → nota de um dia parecido (mesmo dia da semana, mais recente com texto).
+- `GET /diary/{date}/similar` → página de um dia parecido (mesmo dia da semana, a mais recente com texto) ou `null`: `{date, reason, excerpt, closed_at, blocks[]}`.
 - Tarefa concluída por você (ou aprovada) entra no diário do dia como bloco `task`.
 
 ## Fechar o dia
 - `POST /day/{date}/close {leftovers: [{task_id, action: "tomorrow"|"week"|"drop"}]}` → fecha, salva `closure` e move o que sobrou.
-- `GET /closures/{date}` → `{date, closed_at, summary: {done_by_me, done_by_agent, minutes_by_area}, snapshot: {tasks_done[], diary_blocks[], balance}}`; `GET /closures?from&to`.
+- `GET /closures/{date}` → `{date, closed_at, summary: {done_by_me, done_by_agent, minutes_by_area}, snapshot: {tasks_done[], diary_blocks[], balance}}`; `GET /closures?from&to` → lista enxuta para a coluna de dias salvos (ver exemplos); `GET /closures/{date}` traz o detalhe completo.
 
 ## Frutos da semana `GET /fruits/week?start=YYYY-MM-DD`
 Entregas concluídas por papel, para a árvore. `start` padrão: segunda atual. Só aparecem papéis com entrega.
@@ -207,3 +207,17 @@ Confirmação (`POST /day/{date}/disruption`) → `201 {"task": Task, "balance":
 ```json
 [ { "date": "2026-12-20", "block_id": 14, "snippet": "Reunião foi produtiva" } ]
 ```
+
+**Dia parecido** (`GET /diary/{date}/similar`)
+```json
+{ "date": "2026-12-15", "reason": "Mesmo dia da semana (terça), mais recente com anotações.",
+  "excerpt": "Semana difícil, mas fechei o relatório", "closed_at": "2026-12-15T22:10:00.000000Z",
+  "blocks": [ { "id": 3, "position": 1, "type": "text", "content": "Semana difícil, mas fechei o relatório", "checked": false, "task_id": null } ] }
+```
+
+**Dias salvos** (`GET /closures?from=2026-12-01&to=2026-12-31`, do mais recente ao mais antigo)
+```json
+[ { "date": "2026-12-15", "closed_at": "2026-12-15T22:10:00.000000Z", "first_words": "Semana difícil, mas fechei o relatório",
+    "done_by_me": 1, "done_by_agent": 2, "tasks_done": ["Revisar proposta"] } ]
+```
+`first_words` é `null` se o dia não tem texto; `tasks_done` lista os títulos das tarefas feitas naquele dia.

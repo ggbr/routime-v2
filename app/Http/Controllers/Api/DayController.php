@@ -92,10 +92,19 @@ class DayController extends Controller
         return response()->json(DayClosure::whereDate('date', $date)->firstOrFail());
     }
 
-    public function closures(Request $request): JsonResponse
+    public function closures(Request $request, \App\Services\DiaryService $diary): JsonResponse
     {
-        return response()->json(DayClosure::when($request->query('from'), fn ($q, $v) => $q->whereDate('date', '>=', $v))
-            ->when($request->query('to'), fn ($q, $v) => $q->whereDate('date', '<=', $v))->orderByDesc('date')->get());
+        $rows = DayClosure::when($request->query('from'), fn ($q, $v) => $q->whereDate('date', '>=', $v))
+            ->when($request->query('to'), fn ($q, $v) => $q->whereDate('date', '<=', $v))->orderByDesc('date')->get();
+
+        return response()->json($rows->map(function (DayClosure $c) use ($diary) {
+            $page = DiaryPage::whereDate('date', $c->date)->first();
+
+            return ['date' => $c->date->toDateString(), 'closed_at' => $c->closed_at,
+                'first_words' => $page ? $diary->firstWords($page) : null,
+                'done_by_me' => $c->summary['done_by_me'] ?? 0, 'done_by_agent' => $c->summary['done_by_agent'] ?? 0,
+                'tasks_done' => collect($c->snapshot['tasks_done'] ?? [])->pluck('title')->values()];
+        }));
     }
 
     public function metrics(Request $request, Metrics $m): JsonResponse

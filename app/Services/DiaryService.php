@@ -23,6 +23,14 @@ class DiaryService
         ];
     }
 
+    /** Primeiras palavras do que foi escrito no dia (ignora blocos de tarefa). */
+    public function firstWords(DiaryPage $page, int $max = 120): ?string
+    {
+        $text = $page->blocks()->whereIn('type', ['text', 'heading', 'quote', 'todo'])->whereNotNull('content')->where('content', '!=', '')->value('content');
+
+        return $text === null ? null : mb_strimwidth($text, 0, $max, '…');
+    }
+
     public function block(DiaryBlock $b): array
     {
         return ['id' => $b->id, 'position' => $b->position, 'type' => $b->type, 'content' => $b->content,
@@ -67,6 +75,13 @@ class DiaryService
             ->first(fn (DiaryPage $p) => $p->date->dayOfWeek === $day->dayOfWeek
                 && $p->blocks()->whereIn('type', ['text', 'quote', 'heading'])->whereNotNull('content')->where('content', '!=', '')->exists());
 
-        return $page ? $this->present($page) : null;
+        if (! $page) {
+            return null;
+        }
+        $names = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+        $excerpt = $this->firstWords($page);
+
+        return ['date' => $page->date->toDateString(), 'reason' => 'Mesmo dia da semana ('.$names[$day->dayOfWeek].'), mais recente com anotações.',
+            'excerpt' => $excerpt] + $this->present($page);
     }
 }

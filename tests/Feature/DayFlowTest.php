@@ -98,4 +98,36 @@ class DayFlowTest extends RoutimeTestCase
         $this->assertSame(2, $f['total']);
         $this->assertCount(2, $f['areas']);
     }
+
+    public function test_week_drag_moves_task_between_days_and_lists_by_date(): void
+    {
+        $t = $this->task();
+        $other = now(config('routime.timezone'))->addDays(3)->toDateString();
+        $this->patchJson('/api/tasks/'.$t['id'], ['scheduled_for' => $other])->assertOk()->assertJsonPath('scheduled_for', $other);
+        $this->assertCount(0, $this->getJson('/api/tasks?date='.$this->today())->json());
+        $this->assertSame($t['id'], $this->getJson('/api/tasks?date='.$other)->json('0.id'));
+        $this->assertSame(60, collect($this->getJson('/api/balance/'.$other)->json('by_area'))->firstWhere('name', 'Core')['minutes']);
+        $this->patchJson('/api/tasks/'.$t['id'], ['scheduled_for' => null])->assertOk();
+        $this->assertSame($t['id'], $this->getJson('/api/tasks?inbox=1')->json('0.id'));
+    }
+
+    public function test_similar_and_closures_index_are_ready_for_the_diary_column(): void
+    {
+        $lastWeek = now(config('routime.timezone'))->subWeek()->toDateString();
+        $this->postJson("/api/diary/$lastWeek/blocks", ['type' => 'text', 'content' => 'Semana difícil, mas fechei o relatório'])->assertCreated();
+        $t = $this->task(['scheduled_for' => $lastWeek]);
+        $this->postJson("/api/tasks/{$t['id']}/complete");
+        \App\Models\Task::whereKey($t['id'])->update(['completed_at' => $lastWeek.' 15:00:00']);
+        $this->postJson("/api/day/$lastWeek/close", ['leftovers' => []])->assertOk();
+
+        $s = $this->getJson('/api/diary/'.$this->today().'/similar')->assertOk()->json();
+        $this->assertSame($lastWeek, $s['date']);
+        $this->assertStringContainsString('Mesmo dia da semana', $s['reason']);
+        $this->assertSame('Semana difícil, mas fechei o relatório', $s['excerpt']);
+
+        $c = $this->getJson('/api/closures')->assertOk()->json('0');
+        $this->assertSame($lastWeek, $c['date']);
+        $this->assertSame('Semana difícil, mas fechei o relatório', $c['first_words']);
+        $this->assertSame(['Tarefa'], $c['tasks_done']);
+    }
 }
