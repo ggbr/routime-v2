@@ -37,7 +37,7 @@ struct DiaryView: View {
                                 .contextMenu { Button("Apagar bloco", systemImage: "trash", role: .destructive) { Task { await store.deleteDiaryBlock(block) } } }
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
-                            Color.clear.frame(width: gutter)
+                            Color.clear.frame(width: gutter, height: line)
                             TextField("Digite / para inserir um bloco (/importa, /ideia, /titulo, /tarefa)", text: $draft)
                                 .textFieldStyle(.plain).font(.system(size: 15)).fontWeight(.regular)
                                 .padding(.leading, 12).padding(.trailing, 12)
