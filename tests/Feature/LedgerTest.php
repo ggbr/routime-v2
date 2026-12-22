@@ -9,7 +9,8 @@ class LedgerTest extends RoutimeTestCase
         $b = $this->getJson('/api/balance/'.$this->today())->assertOk()->json();
         $this->assertSame(1440, $b['total']);
         $this->assertSame(540, $b['reserved']); // sono 480 + 2 verificações de 30
-        $this->task();
+        $t = $this->task();
+        $this->assertSame([], $t['checklist']);
         $b = $this->getJson('/api/balance/'.$this->today())->json();
         $this->assertSame(1440 - 600, $b['free']);
         $this->assertSame(0, end($b['statement'])['balance_after'] - $b['free']);

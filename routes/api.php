@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\HabitController;
 use App\Http\Controllers\Api\LifeAreaController;
 use App\Http\Controllers\Api\LinkController;
 use App\Http\Controllers\Api\McpController;
+use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\VaultController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,10 @@ Route::middleware(['auth:sanctum', 'user.only'])->group(function () {
     Route::get('closures', [DayController::class, 'closures']);
     Route::get('closures/{date}', [DayController::class, 'closure']);
     Route::get('metrics/weekly', [DayController::class, 'metrics']);
+
+    Route::get('settings/day', [SettingsController::class, 'show']);
+    Route::put('settings/day', [SettingsController::class, 'update']);
+    Route::get('fruits/week', [SettingsController::class, 'fruits']);
 
     Route::apiResource('blocks', BlockController::class)->only(['store', 'update', 'destroy']);
 

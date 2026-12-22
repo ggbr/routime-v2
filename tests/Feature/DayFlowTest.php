@@ -75,4 +75,27 @@ class DayFlowTest extends RoutimeTestCase
         $tools = collect($this->postJson('/api/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->json('result.tools'))->pluck('name');
         $this->assertFalse($tools->contains(fn ($n) => str_contains($n, 'vault')));
     }
+
+    public function test_day_settings_drive_the_balance_and_work_limit(): void
+    {
+        $this->assertSame(540, $this->getJson('/api/balance/'.$this->today())->json('reserved'));
+        $cfg = $this->putJson('/api/settings/day', ['sleep_minutes' => 420, 'verification_slots' => ['10:00'], 'verification_minutes' => 20, 'work_limit_minutes' => 300])
+            ->assertOk()->json();
+        $this->assertSame(['10:00'], $cfg['verification_slots']);
+        $this->assertSame(440, $this->getJson('/api/balance/'.$this->today())->json('reserved')); // 420 + 20
+        $this->task(['estimate_minutes' => 300]);
+        $w = $this->getJson('/api/day/'.$this->today())->json('work');
+        $this->assertSame(['limit_minutes' => 300, 'planned_minutes' => 320, 'over_minutes' => 20], $w);
+    }
+
+    public function test_fruits_of_the_week_group_deliveries_by_area(): void
+    {
+        $a = $this->task(['title' => 'A']);
+        $b = $this->task(['title' => 'B', 'life_area_id' => $this->area('persona')]);
+        $this->postJson("/api/tasks/{$a['id']}/complete");
+        $this->postJson("/api/tasks/{$b['id']}/complete");
+        $f = $this->getJson('/api/fruits/week')->assertOk()->json();
+        $this->assertSame(2, $f['total']);
+        $this->assertCount(2, $f['areas']);
+    }
 }

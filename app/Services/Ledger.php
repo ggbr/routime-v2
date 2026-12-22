@@ -15,19 +15,21 @@ class Ledger
 {
     public const TOTAL = 1440;
 
+    public function __construct(private DaySettings $settings) {}
+
     public function ensureDay(Carbon $day): void
     {
+        $cfg = $this->settings->get();
         $date = $day->toDateString();
-        $sleep = config('routime.sleep');
-        $sono = LifeArea::where('slug', 'sono')->first();
+                $sono = LifeArea::where('slug', 'sono')->first();
         if (! Block::where('date', $date)->where('kind', BlockKind::Sleep)->exists()) {
-            Block::create(['date' => $date, 'start_time' => $sleep['start'], 'minutes' => $sleep['minutes'],
+            Block::create(['date' => $date, 'start_time' => $cfg['sleep_start'], 'minutes' => $cfg['sleep_minutes'],
                 'life_area_id' => $sono?->id, 'kind' => BlockKind::Sleep, 'title' => 'Sono', 'fixed' => true]);
         }
-        foreach (config('routime.verification_slots') as $slot) {
+        foreach ($cfg['verification_slots'] as $slot) {
             Block::firstOrCreate(
                 ['date' => $date, 'kind' => BlockKind::Verification, 'start_time' => $slot, 'task_id' => null],
-                ['minutes' => config('routime.verification_minutes'), 'title' => 'Bloco de verificação', 'fixed' => true],
+                ['minutes' => $cfg['verification_minutes'], 'title' => 'Bloco de verificação', 'fixed' => true],
             );
         }
         $weekday = $day->dayOfWeek;
@@ -82,6 +84,16 @@ class Ledger
 
         return ['date' => $day->toDateString(), 'total' => self::TOTAL, 'reserved' => $reserved,
             'free' => self::TOTAL - $reserved, 'by_area' => $by, 'statement' => $statement];
+    }
+
+    /** Minutos de trabalho do dia (tarefas, briefings e verificações) contra o limite configurado. */
+    public function work(Carbon $day): array
+    {
+        $this->ensureDay($day);
+        $planned = (int) Block::whereDate('date', $day)->whereIn('kind', ['task', 'briefing', 'verification'])->sum('minutes');
+        $limit = $this->settings->get()['work_limit_minutes'];
+
+        return ['limit_minutes' => $limit, 'planned_minutes' => $planned, 'over_minutes' => max(0, $planned - $limit)];
     }
 
     public function blocks(Carbon $day)

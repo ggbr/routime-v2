@@ -32,11 +32,18 @@ class Task extends Model
             'urgency' => Urgency::class,
             'weight' => Weight::class,
             'fixed' => 'boolean',
-            'checklist' => 'array',
             'scheduled_for' => 'date:Y-m-d',
             'stage_changed_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
+    }
+
+    protected function checklist(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn ($v) => $v === null ? [] : (is_array($v) ? $v : json_decode($v, true)),
+            set: fn ($v) => json_encode($v ?? []),
+        );
     }
 
     public function area(): BelongsTo

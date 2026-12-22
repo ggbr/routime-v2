@@ -38,6 +38,7 @@ class DayController extends Controller
             'date' => $day->toDateString(),
             'closed' => (bool) DiaryPage::whereDate('date', $day)->whereNotNull('closed_at')->exists(),
             'balance' => $balance,
+            'work' => $this->ledger->work($day),
             'tasks' => $tasks,
             'blocks' => $blocks,
             'verification' => ['next_block' => $next, 'waiting' => $waiting],

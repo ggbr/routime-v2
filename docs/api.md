@@ -1,6 +1,6 @@
 # Contrato da API do Routime (v1)
 
-Servidor Laravel. Base: `/api`. JSON, `snake_case`. Datas `YYYY-MM-DD`, horas `HH:MM` no fuso `America/Sao_Paulo`, instantes em ISO 8601.
+Servidor Laravel. Base: `/api`. JSON, `snake_case`. Datas `YYYY-MM-DD`, horas `HH:MM` no fuso `America/Sao_Paulo`, instantes (`created_at`, `completed_at`…) em ISO 8601 UTC. O "dia" do usuário segue `ROUTIME_TIMEZONE`.
 Auth: `Authorization: Bearer <token>` (Laravel Sanctum). Erros de validação: `422 {message, errors}`; regra de negócio violada: `422 {message}`; sem token: `401`.
 Este documento é o contrato dos apps de Mac e iPhone. Mudanças que quebram aqui são avisadas na descrição do PR.
 
@@ -47,10 +47,20 @@ Evento: `{id, type, actor, actor_name, from_stage, to_stage, note, created_at}`.
 ```json
 { "date": "2026-12-22", "closed": false,
   "balance": { /* ver Saldo */ },
+  "work": { "limit_minutes": 480, "planned_minutes": 125, "over_minutes": 0 },
   "tasks": [Task], "blocks": [Block],
   "verification": { "next_block": Block|null, "waiting": [Task] },
   "alerts": [{ "type": "stale_delivery", "task_id": 1, "message": "…" }],
   "agent_minutes": 120 }
+```
+
+`work` soma tarefas, briefings e verificações do dia contra `work_limit_minutes` (ver Configurações do dia). Também vêm em `/day`: `suggest_minimal` e `agent_minutes` (execução dos agentes, fora do saldo).
+
+## Configurações do dia `GET|PUT /settings/day`
+`{sleep_start, sleep_minutes, work_limit_minutes, verification_slots[], verification_minutes}`. O `PUT` aceita qualquer subconjunto, refaz os blocos de sono e verificação de hoje em diante e o saldo passa a usar os valores novos.
+```json
+{ "sleep_start": "22:30", "sleep_minutes": 480, "work_limit_minutes": 480,
+  "verification_slots": ["11:00", "16:00"], "verification_minutes": 30 }
 ```
 
 ## Blocos `/blocks`
@@ -85,6 +95,14 @@ No `/day`, quando o dia estoura (`free < 0`), `suggest_minimal` lista os hábito
 - `POST /day/{date}/close {leftovers: [{task_id, action: "tomorrow"|"week"|"drop"}]}` → fecha, salva `closure` e move o que sobrou.
 - `GET /closures/{date}` → `{date, closed_at, summary: {done_by_me, done_by_agent, minutes_by_area}, snapshot: {tasks_done[], diary_blocks[], balance}}`; `GET /closures?from&to`.
 
+## Frutos da semana `GET /fruits/week?start=YYYY-MM-DD`
+Entregas concluídas por papel, para a árvore. `start` padrão: segunda atual. Só aparecem papéis com entrega.
+```json
+{ "start": "2026-12-21", "end": "2026-12-27", "total": 1,
+  "areas": [ { "life_area_id": 3, "name": "Core", "color": "#0A84FF", "delivered": 1,
+    "items": [ { "task_id": 1, "title": "Revisar proposta", "completed_by": "me", "completed_at": "2026-12-22T05:24:47.000000Z" } ] } ] }
+```
+
 ## Métricas `GET /metrics/weekly?start=YYYY-MM-DD`
 `[{life_area_id, name, done_by_me, done_by_agent, verify_minutes, returned}]` por área, na semana que começa em `start` (padrão: segunda atual). O tempo de agente nunca se mistura com o seu.
 
@@ -94,3 +112,98 @@ No `/day`, quando o dia estoura (`free < 0`), `suggest_minimal` lista os hábito
 
 ## MCP
 `POST /mcp` (JSON-RPC 2.0, token de agente). Ferramentas: `list_my_tasks`, `claim_task`, `report_progress`, `deliver_task`, `search_diary`, `get_task`.
+
+## Exemplos de resposta
+
+**`GET /habits/week`** (semana de segunda a domingo; `scheduled` diz se o hábito cai naquele dia, `status` é `done|minimal|skipped|null`)
+```json
+[ { "habit_id": 1, "name": "Correr", "days": [
+  { "date": "2026-12-21", "scheduled": false, "status": null },
+  { "date": "2026-12-22", "scheduled": true,  "status": "done" },
+  { "date": "2026-12-23", "scheduled": false, "status": null } /* …7 dias */ ] } ]
+```
+
+**`POST /habits`** `{name, minutes, weekdays, start_time?, minimal_title?, minimal_minutes?, life_area_id?}` → `201`
+```json
+{ "id": 1, "name": "Correr", "minutes": 60, "weekdays": [2], "start_time": "06:30", "life_area_id": 2,
+  "minimal_title": "Caminhar 10 min", "minimal_minutes": 10, "active": true, "streak": 0 }
+```
+
+**Tarefa** (`GET /tasks/{id}`; em listas, `events` não vem). `checklist` é sempre array.
+```json
+{ "id": 2, "life_area_id": 3, "title": "Migrar relatório", "notes": null, "assignee": "agent", "status": "todo",
+  "agent_stage": "to_delegate", "stage_changed_at": "2026-12-22T05:24:47.000000Z", "urgency": "today", "weight": "medium",
+  "fixed": false, "estimate_minutes": 60, "briefing": "Migrar o relatório X para Y", "done_criteria": "Testes passam",
+  "checklist": ["Rodar testes", "Ver o diff"], "briefing_minutes": 5, "verify_minutes": 10,
+  "scheduled_for": "2026-12-22", "starts_at": null, "completed_by": null, "completed_by_name": null, "completed_at": null,
+  "returned_count": 0,
+  "area": { "id": 3, "name": "Core", "slug": "core", "color": "#0A84FF", "position": 2, "archived": false },
+  "events": [ { "id": 2, "type": "delegated", "actor": "me", "actor_name": null, "from_stage": null, "to_stage": "to_delegate", "note": "Migrar o relatório X para Y", "created_at": "…" } ] }
+```
+`events[].type`: `created`, `delegated`, `taken_back`, `stage_changed`, `returned`, `progress`, `completed`, `reopened`, `note`.
+
+**Saldo** (`GET /balance/{date}`; `statement` em ordem de hora, blocos sem hora no fim; `by_area` com `life_area_id: null` é a verificação)
+```json
+{ "date": "2026-12-22", "total": 1440, "reserved": 665, "free": 775,
+  "by_area": [ { "life_area_id": 2, "name": "Eu", "minutes": 60 }, { "life_area_id": null, "name": "Verificação", "minutes": 60 } ],
+  "statement": [ { "block_id": 7, "start_time": "06:30", "minutes": 60, "title": "Correr", "kind": "habit", "life_area_id": 2, "balance_after": 1380 },
+                 { "block_id": 3, "start_time": null, "minutes": 5, "title": "Briefing: Migrar relatório", "kind": "briefing", "life_area_id": 3, "balance_after": 775 } ] }
+```
+
+**Bloco**
+```json
+{ "id": 1, "date": "2026-12-22", "start_time": "09:00", "minutes": 60, "life_area_id": 3, "kind": "task",
+  "title": "Revisar proposta", "task_id": 1, "habit_id": null, "fixed": false }
+```
+
+**Prévia de imprevisto** (`POST /day/{date}/disruption/preview`); `suggested` serve direto como `yield` na confirmação
+```json
+{ "free_before": 775, "overflow_minutes": 225,
+  "candidates": [ { "task_id": null, "block_id": 7, "title": "Correr", "weight": "medium", "minutes": 60 },
+                  { "task_id": 1, "block_id": null, "title": "Revisar proposta", "weight": "high", "minutes": 60 } ],
+  "suggested": [ { "block_id": 7 }, { "task_id": 1 } ] }
+```
+Confirmação (`POST /day/{date}/disruption`) → `201 {"task": Task, "balance": Saldo}`.
+
+**Quadro dos agentes** (`GET /agents/board`; `stages.*` são listas de Tarefa)
+```json
+{ "stages": { "to_delegate": [Task], "with_agent": [], "verify": [], "returned": [], "ok": [] },
+  "counts": { "to_delegate": 1, "with_agent": 0, "verify": 0, "returned": 0, "ok": 0 },
+  "waiting_for_me": 0, "alerts": [ { "type": "stale_delivery", "task_id": 2, "message": "«Migrar relatório» espera verificação há mais de um dia." } ] }
+```
+
+**Novo agente** (`POST /agents`) → `201`; o token só aparece nesta resposta
+```json
+{ "agent": { "id": 1, "name": "claude" }, "token": "1|KalZt6X7…" }
+```
+
+**Visão do agente** (`GET /agent/tasks`)
+```json
+[ { "id": 2, "title": "Migrar relatório", "area": "Core", "stage": "to_delegate", "briefing": "Migrar o relatório X para Y",
+    "done_criteria": "Testes passam", "checklist": ["Rodar testes", "Ver o diff"], "estimate_minutes": 60, "returned_count": 0,
+    "history": [ { "type": "delegated", "actor": "me", "actor_name": null, "note": "Migrar o relatório X para Y", "at": "…" } ] } ]
+```
+
+**Diário** (`GET /diary/{date}`); bloco `task` entra sozinho com a hora local
+```json
+{ "date": "2026-12-22", "closed_at": null,
+  "blocks": [ { "id": 1, "position": 1, "type": "task", "content": "02:24 · Revisar proposta", "checked": false, "task_id": 1 } ] }
+```
+
+**Fechar o dia** (`POST /day/{date}/close`)
+```json
+{ "date": "2026-12-22", "closed_at": "…",
+  "summary": { "done_by_me": 1, "done_by_agent": 0, "minutes_by_area": [ { "life_area_id": 3, "name": "Core", "minutes": 60 } ] },
+  "snapshot": { "tasks_done": [ { "id": 1, "title": "Revisar proposta", "area": "Core", "completed_by": "me", "completed_by_name": null } ],
+                "diary_blocks": [ /* blocos do diário */ ], "balance": { /* Saldo do fim do dia */ } } }
+```
+
+**Métricas** (`GET /metrics/weekly`)
+```json
+[ { "life_area_id": 3, "name": "Core", "done_by_me": 1, "done_by_agent": 2, "verify_minutes": 20, "returned": 1 } ]
+```
+
+**Busca no diário** (`GET /diary/search?q=produtiva`)
+```json
+[ { "date": "2026-12-20", "block_id": 14, "snippet": "Reunião foi produtiva" } ]
+```

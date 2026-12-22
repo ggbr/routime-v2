@@ -13,6 +13,9 @@ return [
     'verification_slots' => ['11:00', '16:00'],
     'verification_minutes' => 30,
 
+    // Limite de trabalho por dia (tarefas, briefings e verificações), em minutos.
+    'work_limit_minutes' => 480,
+
     // Entrega parada em "verify" há mais que isso vira alerta.
     'stale_delivery_hours' => 24,
 
