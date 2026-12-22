@@ -64,4 +64,15 @@ class DayFlowTest extends RoutimeTestCase
         $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => 'errada', 'device_name' => 'mac'])->assertStatus(422);
         $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => $cfg['password'], 'device_name' => 'mac'])->assertOk()->assertJsonStructure(['token']);
     }
+
+    public function test_agent_tokens_cannot_reach_the_vault_or_user_data(): void
+    {
+        $v = $this->postJson('/api/vault', ['title' => 'Banco', 'secret' => 'segredo123'])->assertCreated()->json();
+        \Laravel\Sanctum\Sanctum::actingAs(\App\Models\Agent::create(['name' => 'x']), ['agent']);
+        $this->getJson('/api/vault')->assertForbidden();
+        $this->postJson("/api/vault/{$v['id']}/reveal")->assertForbidden();
+        $this->getJson('/api/diary/'.$this->today())->assertForbidden();
+        $tools = collect($this->postJson('/api/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->json('result.tools'))->pluck('name');
+        $this->assertFalse($tools->contains(fn ($n) => str_contains($n, 'vault')));
+    }
 }
