@@ -26,6 +26,7 @@ struct DiaryView: View {
             .buttonStyle(.borderless)
             .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 8)
 
+            GeometryReader { viewport in
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     RuledPaper(spacing: line)
@@ -37,7 +38,7 @@ struct DiaryView: View {
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Color.clear.frame(width: gutter)
-                            TextField("Digite / para inserir um bloco", text: $draft)
+                            TextField("Digite / para inserir um bloco (/importa, /ideia, /titulo, /tarefa)", text: $draft)
                                 .textFieldStyle(.plain).font(.system(size: 15)).fontWeight(.regular)
                                 .padding(.leading, 12).padding(.trailing, 12)
                                 .frame(height: line, alignment: .center)
@@ -45,6 +46,8 @@ struct DiaryView: View {
                         }
                     }
                 }
+                .frame(minHeight: viewport.size.height, alignment: .topLeading)
+            }
             }
             HStack {
                 Text("Salvo agora").font(.caption).foregroundStyle(.secondary)
@@ -62,10 +65,14 @@ struct DiaryView: View {
         var text = draft.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
         var type = DiaryBlockType.text
+        var section: String? = "Diário"
+        for (prefix, name) in [("/importa ", "O que importa hoje"), ("/ideia ", "Ideias soltas")] where text.lowercased().hasPrefix(prefix) {
+            section = name; text = String(text.dropFirst(prefix.count))
+        }
         let map: [(String, DiaryBlockType)] = [("/titulo ", .heading), ("/tarefa ", .todo), ("/citacao ", .quote)]
         for (prefix, t) in map where text.lowercased().hasPrefix(prefix) { type = t; text = String(text.dropFirst(prefix.count)) }
         draft = ""
-        Task { await store.addDiaryBlock(type, content: text) }
+        Task { await store.addDiaryBlock(type, content: text, section: section) }
     }
 
     private func label(_ t: DiaryBlockType) -> String {
@@ -82,6 +89,8 @@ struct DiaryBlockRow: View {
     var time: String?
     var gutter: CGFloat
     var line: CGFloat
+
+    @State private var snapped: CGFloat = 30
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -109,10 +118,14 @@ struct DiaryBlockRow: View {
                     .fontWeight(block.type == .heading ? .semibold : .regular)
                     .foregroundStyle(block.type == .task ? Color.secondary : Color.primary)
                     .italic(block.type == .quote)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { h in
+                        let s = max(line, (h / line).rounded(.up) * line)
+                        if abs(s - snapped) > 0.5 { snapped = s }
+                    }
                     .onSubmit { Task { await store.saveDiaryBlock(block) } }
             }
             .padding(.leading, 8).padding(.trailing, 12)
         }
-        .frame(minHeight: line, alignment: .topLeading)
+        .frame(minHeight: snapped, alignment: .topLeading)
     }
 }

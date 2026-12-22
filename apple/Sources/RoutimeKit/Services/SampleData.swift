@@ -54,9 +54,9 @@ public enum SampleData {
     public static let metrics: [WeeklyMetric] = [
         .init(lifeAreaId: 3, name: "Core", doneByMe: 9, doneByAgent: 14, verifyMinutes: 130, returned: 3),
         .init(lifeAreaId: 4, name: "Persona", doneByMe: 6, doneByAgent: 8, verifyMinutes: 80, returned: 1),
-        .init(lifeAreaId: 2, name: "Eu", doneByMe: 7, doneByAgent: 0, verifyMinutes: 0, returned: 0),
         .init(lifeAreaId: 6, name: "Igreja", doneByMe: 3, doneByAgent: 0, verifyMinutes: 0, returned: 0),
         .init(lifeAreaId: 5, name: "Casa", doneByMe: 4, doneByAgent: 0, verifyMinutes: 0, returned: 0),
+        .init(lifeAreaId: 2, name: "Eu", doneByMe: 7, doneByAgent: 0, verifyMinutes: 0, returned: 0),
     ]
 
     public static let links: [QuickLink] = [
@@ -66,9 +66,12 @@ public enum SampleData {
     ]
 
     public static let diary: [DiaryBlock] = [
-        .init(id: 1, position: 0, type: .heading, content: "Foco do dia"),
+        .init(id: 1, position: 0, type: .heading, content: "O que importa hoje"),
         .init(id: 2, position: 1, type: .text, content: "Fechar o PR de turmas antes do almoço; urgência da Persona às 11h."),
-        .init(id: 3, position: 2, type: .todo, content: "Ligar para o tesoureiro da igreja", checked: false),
+        .init(id: 3, position: 2, type: .heading, content: "Diário"),
+        .init(id: 4, position: 3, type: .todo, content: "Ligar para o tesoureiro da igreja", checked: false),
+        .init(id: 5, position: 4, type: .heading, content: "Ideias soltas"),
+        .init(id: 6, position: 5, type: .text, content: "Widget de saldo na tela de bloqueio."),
     ]
 }
 

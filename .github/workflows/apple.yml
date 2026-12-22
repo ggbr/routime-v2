@@ -50,6 +50,11 @@ jobs:
           ROUTIME_PASSWORD: troque-esta-senha
           ROUTIME_SHOTS: ${{ github.workspace }}/apple/shots
         run: swift build && swift test
+      - name: Usar o Xcode mais novo (abas flutuantes de vidro no iPhone)
+        run: |
+          NEW=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$NEW" ]; then sudo xcode-select -s "$NEW"; fi
+          xcodebuild -version
       - name: Gerar projeto Xcode
         working-directory: apple
         run: brew install xcodegen && xcodegen

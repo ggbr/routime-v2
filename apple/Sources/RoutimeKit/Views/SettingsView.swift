@@ -3,7 +3,7 @@ import SwiftUI
 /// Ajustes. Mac: painéis em abas (Geral, Papéis, Carga e saldo, Hábitos, Agentes, Cofre, Diário, Atalhos). iPhone: lista.
 struct SettingsView: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case general = "Geral", areas = "Papéis", load = "Carga e saldo", habits = "Hábitos", agents = "Agentes", vault = "Cofre", diary = "Diário", shortcuts = "Atalhos"
+        case general = "Geral", areas = "Papéis", load = "Carga e saldo", habits = "Hábitos", vault = "Cofre", diary = "Diário", shortcuts = "Atalhos", agents = "Agentes"
         var id: String { rawValue }
     }
 

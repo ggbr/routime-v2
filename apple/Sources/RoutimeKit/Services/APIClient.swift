@@ -231,6 +231,10 @@ public struct APIClient: Sendable {
         struct B: Encodable { var content: String?; var checked: Bool? }
         return try await send("PATCH", "diary/blocks/\(id)", body: B(content: content, checked: checked))
     }
+    public func reorderDiary(_ date: String, ids: [Int]) async throws {
+        struct B: Encodable { var ids: [Int] }
+        let _: Empty = try await send("POST", "diary/\(date)/reorder", body: B(ids: ids))
+    }
     public func deleteDiaryBlock(_ id: Int) async throws { let _: Empty = try await send("DELETE", "diary/blocks/\(id)") }
 }
 

@@ -7,7 +7,7 @@ public final class RoutimeStore {
     public var serverURL: String { didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL") } }
     public var token: String { didSet { UserDefaults.standard.set(token, forKey: "token") } }
 
-    public var areas: [LifeArea] = SampleData.areas
+    public var areas: [LifeArea] = SampleData.areas.sorted { RoutimeStore.rank($0.slug) < RoutimeStore.rank($1.slug) }
     public var day: DayPayload
     public var diary: [DiaryBlock] = SampleData.diary
     public var habits: [Habit] = SampleData.habits
@@ -21,7 +21,7 @@ public final class RoutimeStore {
     public var reminder: String { didSet { UserDefaults.standard.set(reminder, forKey: "reminder") } }
     public var weekPlan: [DayLoad] = []
     public var weekTasksByDay: [String: [RoutimeTask]] = [:]
-    public var similar: SimilarNote?
+    public var similar: SimilarNote? = SimilarNote(date: Dates.shift(Dates.string(), days: -7), reason: "mesma terça, há 1 semana", excerpt: "Urgência da Persona pelo WhatsApp logo cedo")
     public var closures: [ClosureRow] = SampleData.closures
     public var diaryTimes: [String: String] { didSet { UserDefaults.standard.set(diaryTimes, forKey: "diaryTimes") } }
     public var biometricLock: Bool { didSet { UserDefaults.standard.set(biometricLock, forKey: "biometricLock") } }
@@ -61,7 +61,16 @@ public final class RoutimeStore {
         day = DayPayload(date: date, closed: false, balance: SampleData.balance(for: blocks),
                          tasks: SampleData.tasks(date: date), blocks: blocks,
                          verification: nil, alerts: [], agentMinutes: 130)
-        if diaryTimes.isEmpty { let t = Dates.string(); diaryTimes = ["\(t)#1": "08:47", "\(t)#2": "09:12", "\(t)#3": "09:40"] }
+        if diaryTimes.isEmpty { let t = Dates.string(); diaryTimes = ["\(t)#1": "08:47", "\(t)#2": "09:12", "\(t)#3": "09:30", "\(t)#4": "09:40", "\(t)#5": "10:05", "\(t)#6": "10:12"] }
+    }
+
+    /// Ordem fixa dos papéis em todas as telas: Core, Persona, Igreja, Casa, Eu e Sono por último.
+    public static func rank(_ slug: String) -> Int { ["core", "persona", "igreja", "casa", "eu", "sono"].firstIndex(of: slug) ?? 99 }
+
+    private func orderedMetrics(_ list: [WeeklyMetric]) -> [WeeklyMetric] {
+        let sleepId = areas.first(where: { $0.slug == "sono" })?.id
+        func rank(_ m: WeeklyMetric) -> Int { Self.rank(areas.first(where: { $0.id == m.lifeAreaId })?.slug ?? "") }
+        return list.filter { $0.lifeAreaId != sleepId }.sorted { rank($0) < rank($1) }
     }
 
     public func area(_ id: Int) -> LifeArea? { areas.first { $0.id == id } }
@@ -75,13 +84,14 @@ public final class RoutimeStore {
             async let a = client.areas()
             async let d = client.day(today)
             async let l = client.links()
-            areas = try await a
+            areas = (try await a).sorted { Self.rank($0.slug) < Self.rank($1.slug) }
             day = try await d
             links = (try? await l) ?? links
             diary = (try? await client.diary(today).blocks) ?? diary
+            await seedDiarySections()
             habits = (try? await client.habits()) ?? habits
             board = try? await client.board()
-            metrics = (try? await client.weeklyMetrics()) ?? metrics
+            metrics = orderedMetrics((try? await client.weeklyMetrics()) ?? metrics)
             habitsWeek = (try? await client.habitsWeek()) ?? habitsWeek
             similar = try? await client.similarNote(today)
             let from = Dates.shift(today, days: -60)
@@ -291,13 +301,32 @@ public final class RoutimeStore {
 
     // MARK: Diário
 
-    public func addDiaryBlock(_ type: DiaryBlockType = .text, content: String = "") async {
+    public static let diarySections = ["O que importa hoje", "Diário", "Ideias soltas"]
+
+    /// Insere o bloco no fim da seção indicada (as seções são títulos do diário).
+    public func addDiaryBlock(_ type: DiaryBlockType = .text, content: String = "", section: String? = nil) async {
+        var block: DiaryBlock
         if let client {
-            do { let b = try await client.addDiaryBlock(diaryDate, type: type, content: content); diary.append(b); stamp(b.id) }
-            catch { self.error = error.localizedDescription }
+            do { block = try await client.addDiaryBlock(diaryDate, type: type, content: content) }
+            catch { self.error = error.localizedDescription; return }
         } else {
-            let b = DiaryBlock(id: (diary.map(\.id).max() ?? 0) + 1, position: diary.count, type: type, content: content)
-            diary.append(b); stamp(b.id)
+            block = DiaryBlock(id: (diary.map(\.id).max() ?? 0) + 1, position: diary.count, type: type, content: content)
+        }
+        stamp(block.id)
+        // Posição: logo antes do próximo título depois do título da seção.
+        var at = diary.count
+        if let section, let h = diary.firstIndex(where: { $0.type == .heading && $0.content == section }) {
+            at = diary[(h + 1)...].firstIndex(where: { $0.type == .heading && Self.diarySections.contains($0.content ?? "") }) ?? diary.count
+        }
+        diary.insert(block, at: at)
+        if let client, at != diary.count - 1 { try? await client.reorderDiary(diaryDate, ids: diary.map(\.id)) }
+    }
+
+    /// Cria os três títulos num diário vazio.
+    public func seedDiarySections() async {
+        guard diary.isEmpty, let client else { return }
+        for name in Self.diarySections {
+            if let b = try? await client.addDiaryBlock(diaryDate, type: .heading, content: name) { diary.append(b) }
         }
     }
 
@@ -352,11 +381,14 @@ public final class RoutimeStore {
             }
         }
         if client == nil && weekTasksByDay.isEmpty {
-            // Demonstração: distribui as tarefas de exemplo pela semana.
-            for (k, t) in day.tasks.filter({ $0.assignee == .me }).enumerated() {
-                let d = Dates.shift(monday, days: [0, 1, 1, 2, 3, 4, 2][k % 7])
-                var x = t; x.scheduledFor = d; byDay[d, default: []].append(x)
+            // Demonstração: terça igual à Hoje; quarta acima do limite, para aparecer o aviso.
+            func t(_ id: Int, _ title: String, _ area: Int, _ m: Int, _ d: String) -> RoutimeTask {
+                RoutimeTask(id: id, lifeAreaId: area, area: SampleData.area(area), title: title, estimateMinutes: m, scheduledFor: d)
             }
+            let wed = Dates.shift(monday, days: 2)
+            byDay[today] = day.tasks.filter { $0.assignee == .me }
+            byDay[monday] = [t(101, "Planejar a semana", 2, 45, monday)]
+            byDay[wed] = [t(102, "Fechar relatório mensal", 3, 150, wed), t(103, "Reunião com cliente", 4, 120, wed), t(104, "Aula da EBD", 6, 150, wed)]
             weekTasksByDay = byDay
             weekPlan = rows; recomputeDemoPlan()
             return
