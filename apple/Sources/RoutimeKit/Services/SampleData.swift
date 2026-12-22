@@ -1,0 +1,72 @@
+import Foundation
+
+/// Dados de exemplo para o modo demonstração (sem servidor configurado).
+public enum SampleData {
+    public static let areas: [LifeArea] = [
+        .init(id: 1, name: "Sono", slug: "sono", color: "#8E8E93", position: 0),
+        .init(id: 2, name: "Eu", slug: "eu", color: "#30D158", position: 1),
+        .init(id: 3, name: "Core", slug: "core", color: "#FF375F", position: 2),
+        .init(id: 4, name: "Persona", slug: "persona", color: "#32ADE6", position: 3),
+        .init(id: 5, name: "Casa", slug: "casa", color: "#FF9F0A", position: 4),
+        .init(id: 6, name: "Igreja", slug: "igreja", color: "#5E5CE6", position: 5),
+    ]
+
+    static func area(_ id: Int) -> LifeArea { areas.first { $0.id == id }! }
+
+    public static func tasks(date: String) -> [RoutimeTask] {
+        func t(_ id: Int, _ a: Int, _ title: String, _ m: Int, _ w: Weight, agent: AgentStage? = nil) -> RoutimeTask {
+            var x = RoutimeTask(id: id, lifeAreaId: a, area: area(a), title: title,
+                                assignee: agent == nil ? .me : .agent, agentStage: agent,
+                                weight: w, estimateMinutes: m, scheduledFor: date)
+            x.verifyMinutes = 10; x.briefingMinutes = 5
+            return x
+        }
+        return [
+            t(1, 3, "Revisar PR do módulo de turmas", 45, .high),
+            t(2, 4, "Responder urgência do cliente (WhatsApp)", 25, .high),
+            t(3, 6, "Preparar a aula da EBD", 40, .medium),
+            t(4, 5, "Mercado da semana", 50, .low),
+            t(5, 3, "Implementar filtro de relatórios", 60, .medium, agent: .withAgent),
+            t(6, 4, "Gerar testes da cobrança", 30, .medium, agent: .verify),
+            t(7, 3, "Migrar tabela de matrículas", 40, .medium, agent: .toDelegate),
+        ]
+    }
+
+    public static func blocks(date: String) -> [Block] {
+        [
+            .init(id: 1, date: date, startTime: "23:00", minutes: 480, lifeAreaId: 1, kind: .sleep, title: "Sono"),
+            .init(id: 2, date: date, startTime: "06:00", minutes: 60, lifeAreaId: 2, kind: .habit, title: "Correr"),
+            .init(id: 3, date: date, startTime: "09:00", minutes: 90, lifeAreaId: 3, kind: .task, title: "Revisar PR do módulo de turmas"),
+            .init(id: 4, date: date, startTime: "11:00", minutes: 25, lifeAreaId: 4, kind: .task, title: "Responder urgência do cliente"),
+            .init(id: 5, date: date, startTime: "16:00", minutes: 20, lifeAreaId: 3, kind: .verification, title: "Verificar entregas dos agentes"),
+        ]
+    }
+
+    public static func balance(for blocks: [Block]) -> Balance {
+        let reserved = min(1440, blocks.reduce(0) { $0 + $1.minutes })
+        var byArea: [Int: Int] = [:]
+        for b in blocks { byArea[b.lifeAreaId, default: 0] += b.minutes }
+        let rows = byArea.map { AreaMinutes(lifeAreaId: $0.key, name: area($0.key).name, minutes: $0.value) }
+            .sorted { $0.lifeAreaId < $1.lifeAreaId }
+        return Balance(reserved: reserved, free: 1440 - reserved, byArea: rows)
+    }
+
+    public static let metrics: [WeeklyMetric] = [
+        .init(lifeAreaId: 3, name: "Core", doneByMe: 9, doneByAgent: 14, verifyMinutes: 130, returned: 3),
+        .init(lifeAreaId: 4, name: "Persona", doneByMe: 6, doneByAgent: 8, verifyMinutes: 80, returned: 1),
+        .init(lifeAreaId: 2, name: "Eu", doneByMe: 7, doneByAgent: 0, verifyMinutes: 0, returned: 0),
+        .init(lifeAreaId: 6, name: "Igreja", doneByMe: 3, doneByAgent: 0, verifyMinutes: 0, returned: 0),
+    ]
+
+    public static let links: [QuickLink] = [
+        .init(id: 1, title: "GitHub", url: "https://github.com"),
+        .init(id: 2, title: "Calendário", url: "https://calendar.google.com"),
+        .init(id: 3, title: "Bíblia", url: "https://www.bibliaonline.com.br"),
+    ]
+
+    public static let diary: [DiaryBlock] = [
+        .init(id: 1, position: 0, type: .heading, content: "Foco do dia"),
+        .init(id: 2, position: 1, type: .text, content: "Fechar o PR de turmas antes do almoço; urgência da Persona às 11h."),
+        .init(id: 3, position: 2, type: .todo, content: "Ligar para o tesoureiro da igreja", checked: false),
+    ]
+}

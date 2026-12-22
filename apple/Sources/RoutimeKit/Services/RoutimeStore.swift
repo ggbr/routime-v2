@@ -1,0 +1,148 @@
+import Foundation
+import Observation
+
+/// Estado do app. Sem servidor configurado, roda em modo demonstração com dados de exemplo.
+@MainActor @Observable
+public final class RoutimeStore {
+    public var serverURL: String { didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL") } }
+    public var token: String { didSet { UserDefaults.standard.set(token, forKey: "token") } }
+
+    public var areas: [LifeArea] = SampleData.areas
+    public var day: DayPayload
+    public var diary: [DiaryBlock] = SampleData.diary
+    public var habits: [Habit] = []
+    public var board: AgentBoard?
+    public var metrics: [WeeklyMetric] = SampleData.metrics
+    public var links: [QuickLink] = SampleData.links
+    public var error: String?
+    public var isLoading = false
+
+    private let today = Dates.string()
+
+    public var isDemo: Bool { client == nil }
+
+    public var client: APIClient? {
+        guard !token.isEmpty, let url = URL(string: serverURL), url.host != nil else { return nil }
+        return APIClient(config: .init(baseURL: url, token: token))
+    }
+
+    public init() {
+        let d = UserDefaults.standard
+        serverURL = d.string(forKey: "serverURL") ?? ""
+        token = d.string(forKey: "token") ?? ""
+        let date = Dates.string()
+        let blocks = SampleData.blocks(date: date)
+        day = DayPayload(date: date, closed: false, balance: SampleData.balance(for: blocks),
+                         tasks: SampleData.tasks(date: date), blocks: blocks,
+                         verification: nil, alerts: [], agentMinutes: 130)
+    }
+
+    public func area(_ id: Int) -> LifeArea? { areas.first { $0.id == id } }
+
+    // MARK: Carregar
+
+    public func refresh() async {
+        guard let client else { return }
+        isLoading = true; defer { isLoading = false }
+        do {
+            async let a = client.areas()
+            async let d = client.day(today)
+            async let l = client.links()
+            areas = try await a
+            day = try await d
+            links = (try? await l) ?? links
+            diary = (try? await client.diary(today).blocks) ?? diary
+            habits = (try? await client.habits()) ?? []
+            board = try? await client.board()
+            metrics = (try? await client.weeklyMetrics()) ?? metrics
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // MARK: Tarefas
+
+    public var myTasks: [RoutimeTask] { day.tasks.filter { $0.assignee == .me } }
+    public var agentTasks: [RoutimeTask] { day.tasks.filter { $0.assignee == .agent } }
+
+    public func toggle(_ task: RoutimeTask) async {
+        if let client {
+            do { _ = task.isDone ? try await client.reopen(task.id) : try await client.complete(task.id); await refresh() }
+            catch { self.error = error.localizedDescription }
+        } else if let i = day.tasks.firstIndex(where: { $0.id == task.id }) {
+            day.tasks[i].status = task.isDone ? .todo : .done
+        }
+    }
+
+    public func addTask(title: String, areaId: Int, minutes: Int, weight: Weight, urgency: Urgency) async {
+        if let client {
+            do {
+                _ = try await client.createTask(.init(lifeAreaId: areaId, title: title, urgency: urgency, weight: weight,
+                                                      estimateMinutes: minutes, scheduledFor: today))
+                await refresh()
+            } catch { self.error = error.localizedDescription }
+        } else {
+            let id = (day.tasks.map(\.id).max() ?? 0) + 1
+            day.tasks.append(.init(id: id, lifeAreaId: areaId, area: area(areaId), title: title, urgency: urgency,
+                                   weight: weight, estimateMinutes: minutes, scheduledFor: today))
+        }
+    }
+
+    public func delegate(_ task: RoutimeTask, briefing: String) async {
+        guard let client else {
+            if let i = day.tasks.firstIndex(where: { $0.id == task.id }) {
+                day.tasks[i].assignee = .agent; day.tasks[i].agentStage = .toDelegate
+            }
+            return
+        }
+        do { _ = try await client.delegate(task.id, briefing: briefing); await refresh() }
+        catch { self.error = error.localizedDescription }
+    }
+
+    public func approve(_ task: RoutimeTask) async {
+        if let client {
+            do { _ = try await client.approve(task.id); await refresh() } catch { self.error = error.localizedDescription }
+        } else if let i = day.tasks.firstIndex(where: { $0.id == task.id }) {
+            day.tasks[i].agentStage = .ok; day.tasks[i].status = .done
+        }
+    }
+
+    public func giveBack(_ task: RoutimeTask, reason: String) async {
+        if let client {
+            do { _ = try await client.giveBack(task.id, reason: reason); await refresh() } catch { self.error = error.localizedDescription }
+        } else if let i = day.tasks.firstIndex(where: { $0.id == task.id }) {
+            day.tasks[i].agentStage = .returned
+        }
+    }
+
+    // MARK: Diário
+
+    public func addDiaryBlock(_ type: DiaryBlockType = .text, content: String = "") async {
+        if let client {
+            do { diary.append(try await client.addDiaryBlock(today, type: type, content: content)) }
+            catch { self.error = error.localizedDescription }
+        } else {
+            diary.append(.init(id: (diary.map(\.id).max() ?? 0) + 1, position: diary.count, type: type, content: content))
+        }
+    }
+
+    public func saveDiaryBlock(_ block: DiaryBlock) async {
+        guard let client else { return }
+        do { _ = try await client.updateDiaryBlock(block.id, content: block.content, checked: block.checked) }
+        catch { self.error = error.localizedDescription }
+    }
+
+    public func deleteDiaryBlock(_ block: DiaryBlock) async {
+        diary.removeAll { $0.id == block.id }
+        if let client { try? await client.deleteDiaryBlock(block.id) }
+    }
+
+    // MARK: Agrupamentos
+
+    /// Tarefas de agente agrupadas por etapa, na ordem do quadro.
+    public func agentTasks(in stage: AgentStage) -> [RoutimeTask] {
+        if let board { return board.tasks(in: stage) }
+        return agentTasks.filter { $0.agentStage == stage }
+    }
+}

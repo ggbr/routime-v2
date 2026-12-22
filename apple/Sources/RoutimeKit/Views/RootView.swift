@@ -1,0 +1,53 @@
+import SwiftUI
+
+public enum AppSection: String, CaseIterable, Identifiable, Hashable {
+    case today, agents, metrics, settings
+    public var id: String { rawValue }
+    var title: String {
+        switch self { case .today: "Hoje"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
+    }
+    var icon: String {
+        switch self { case .today: "sun.max"; case .agents: "cpu"; case .metrics: "chart.bar"; case .settings: "gearshape" }
+    }
+}
+
+/// Raiz compartilhada: barra lateral no Mac, abas no iPhone.
+public struct RoutimeRoot: View {
+    @State private var store = RoutimeStore()
+    @State private var selection: AppSection? = .today
+
+    public init() {}
+
+    public var body: some View {
+        Group {
+            #if os(macOS)
+            NavigationSplitView {
+                List(AppSection.allCases, selection: $selection) { s in
+                    Label(s.title, systemImage: s.icon).tag(s)
+                }
+                .navigationSplitViewColumnWidth(min: 160, ideal: 180)
+            } detail: {
+                detail(selection ?? .today)
+            }
+            #else
+            TabView {
+                ForEach(AppSection.allCases) { s in
+                    NavigationStack { detail(s) }
+                        .tabItem { Label(s.title, systemImage: s.icon) }
+                }
+            }
+            #endif
+        }
+        .environment(store)
+        .tint(.blue)
+    }
+
+    @ViewBuilder private func detail(_ s: AppSection) -> some View {
+        switch s {
+        case .today: TodayView()
+        case .agents: AgentsView()
+        case .metrics: MetricsView()
+        case .settings: SettingsView()
+        }
+    }
+}

@@ -1,0 +1,37 @@
+# Gera Routime.xcodeproj com XcodeGen: `brew install xcodegen && cd apple && xcodegen`
+name: Routime
+options:
+  bundleIdPrefix: br.routime
+  deploymentTarget: { macOS: "15.0", iOS: "18.0" }
+packages:
+  RoutimeKit: { path: . }
+targets:
+  Routime-macOS:
+    type: application
+    platform: macOS
+    sources: [App/Shared]
+    dependencies: [{ package: RoutimeKit }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.mac
+        PRODUCT_NAME: Routime
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+  Routime-iOS:
+    type: application
+    platform: iOS
+    sources: [App/Shared]
+    dependencies: [{ package: RoutimeKit }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone
+        PRODUCT_NAME: Routime
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO

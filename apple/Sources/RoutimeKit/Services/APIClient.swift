@@ -1,0 +1,140 @@
+import Foundation
+
+public struct APIConfig: Sendable, Equatable {
+    public var baseURL: URL
+    public var token: String
+    public init(baseURL: URL, token: String) { self.baseURL = baseURL; self.token = token }
+}
+
+public enum APIError: Error, LocalizedError {
+    case http(Int, String)
+    public var errorDescription: String? {
+        switch self { case let .http(code, msg): "Servidor respondeu \(code): \(msg)" }
+    }
+}
+
+struct Empty: Decodable {}
+
+/// Cliente da API Laravel v1 (`/api/...`, Bearer token Sanctum). Contrato em docs/api.md do servidor.
+public struct APIClient: Sendable {
+    public var config: APIConfig
+    public var session: URLSession
+
+    public init(config: APIConfig, session: URLSession = .shared) { self.config = config; self.session = session }
+
+    static func decoder() -> JSONDecoder {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }
+
+    static func encoder() -> JSONEncoder {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        return e
+    }
+
+    func request(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil) async throws -> Data {
+        var comps = URLComponents(url: config.baseURL.appendingPathComponent("api/" + path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { comps.queryItems = query }
+        var req = URLRequest(url: comps.url!)
+        req.httpMethod = method
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try Self.encoder().encode(AnyEncodable(body))
+        }
+        let (data, resp) = try await session.data(for: req)
+        if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw APIError.http(http.statusCode, String(decoding: data, as: UTF8.self))
+        }
+        return data
+    }
+
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        try Self.decoder().decode(T.self, from: try await request("GET", path, query: query))
+    }
+
+    func send<T: Decodable>(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> T {
+        var data = try await request(method, path, body: body)
+        if data.isEmpty { data = Data("{}".utf8) }
+        return try Self.decoder().decode(T.self, from: data)
+    }
+
+    // MARK: Auth
+
+    public static func login(baseURL: URL, email: String, password: String, device: String) async throws -> String {
+        struct Body: Encodable { var email: String; var password: String; var deviceName: String }
+        struct Resp: Decodable { var token: String }
+        let c = APIClient(config: .init(baseURL: baseURL, token: ""))
+        let r: Resp = try await c.send("POST", "auth/token", body: Body(email: email, password: password, deviceName: device))
+        return r.token
+    }
+
+    // MARK: Leitura
+
+    public func areas() async throws -> [LifeArea] { try await get("life-areas") }
+    public func day(_ date: String? = nil) async throws -> DayPayload { try await get("day" + (date.map { "/\($0)" } ?? "")) }
+    public func habits() async throws -> [Habit] { try await get("habits") }
+    public func board() async throws -> AgentBoard { try await get("agents/board") }
+    public func weeklyMetrics(start: String? = nil) async throws -> [WeeklyMetric] {
+        try await get("metrics/weekly", query: start.map { [URLQueryItem(name: "start", value: $0)] } ?? [])
+    }
+    public func links() async throws -> [QuickLink] { try await get("links") }
+    public func inbox() async throws -> [RoutimeTask] { try await get("tasks", query: [URLQueryItem(name: "inbox", value: "1")]) }
+
+    // MARK: Tarefas
+
+    public struct NewTask: Encodable {
+        public var lifeAreaId: Int; public var title: String; public var urgency: Urgency
+        public var weight: Weight; public var estimateMinutes: Int; public var scheduledFor: String?
+        public init(lifeAreaId: Int, title: String, urgency: Urgency, weight: Weight, estimateMinutes: Int, scheduledFor: String?) {
+            self.lifeAreaId = lifeAreaId; self.title = title; self.urgency = urgency
+            self.weight = weight; self.estimateMinutes = estimateMinutes; self.scheduledFor = scheduledFor
+        }
+    }
+    public func createTask(_ t: NewTask) async throws -> RoutimeTask { try await send("POST", "tasks", body: t) }
+    public func complete(_ id: Int) async throws -> RoutimeTask { try await send("POST", "tasks/\(id)/complete") }
+    public func reopen(_ id: Int) async throws -> RoutimeTask { try await send("POST", "tasks/\(id)/reopen") }
+    public func delegate(_ id: Int, briefing: String, doneCriteria: String? = nil) async throws -> RoutimeTask {
+        struct B: Encodable { var briefing: String; var doneCriteria: String? }
+        return try await send("POST", "tasks/\(id)/delegate", body: B(briefing: briefing, doneCriteria: doneCriteria))
+    }
+    public func takeBack(_ id: Int) async throws -> RoutimeTask { try await send("POST", "tasks/\(id)/take-back") }
+    public func approve(_ id: Int) async throws -> RoutimeTask { try await send("POST", "tasks/\(id)/approve") }
+    public func giveBack(_ id: Int, reason: String) async throws -> RoutimeTask {
+        try await send("POST", "tasks/\(id)/return", body: ["reason": reason])
+    }
+
+    // MARK: Hábitos e dia
+
+    public func logHabit(_ id: Int, date: String, status: String) async throws {
+        struct B: Encodable { var date: String; var status: String }
+        let _: Empty = try await send("POST", "habits/\(id)/log", body: B(date: date, status: status))
+    }
+    public func closeDay(_ date: String, leftovers: [(taskId: Int, action: String)]) async throws {
+        struct L: Encodable { var taskId: Int; var action: String }
+        struct B: Encodable { var leftovers: [L] }
+        let _: Empty = try await send("POST", "day/\(date)/close", body: B(leftovers: leftovers.map { L(taskId: $0.taskId, action: $0.action) }))
+    }
+
+    // MARK: Diário
+
+    public func diary(_ date: String) async throws -> DiaryPage { try await get("diary/\(date)") }
+    public func addDiaryBlock(_ date: String, type: DiaryBlockType, content: String) async throws -> DiaryBlock {
+        struct B: Encodable { var type: DiaryBlockType; var content: String }
+        return try await send("POST", "diary/\(date)/blocks", body: B(type: type, content: content))
+    }
+    public func updateDiaryBlock(_ id: Int, content: String? = nil, checked: Bool? = nil) async throws -> DiaryBlock {
+        struct B: Encodable { var content: String?; var checked: Bool? }
+        return try await send("PATCH", "diary/blocks/\(id)", body: B(content: content, checked: checked))
+    }
+    public func deleteDiaryBlock(_ id: Int) async throws { let _: Empty = try await send("DELETE", "diary/blocks/\(id)") }
+}
+
+struct AnyEncodable: Encodable {
+    let value: any Encodable
+    init(_ v: any Encodable) { value = v }
+    func encode(to encoder: Encoder) throws { try value.encode(to: encoder) }
+}
