@@ -6,6 +6,7 @@ O servidor é um app Laravel 13 comum (PHP 8.3+, SQLite por padrão). Nada aqui 
 ```sh
 composer install
 cp .env.example .env && php artisan key:generate
+touch database/database.sqlite
 php artisan migrate --seed   # cria os papéis e o usuário único
 php artisan serve            # http://127.0.0.1:8000, API em /api
 ```
