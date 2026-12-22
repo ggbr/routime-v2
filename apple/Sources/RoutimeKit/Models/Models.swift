@@ -190,7 +190,7 @@ public struct Habit: Codable, Identifiable, Hashable, Sendable {
     public var startTime: String?
     public var minimalTitle: String?
     public var minimalMinutes: Int?
-    public var active: Bool
+    public var active: Bool?
     public var streak: Int?
 }
 

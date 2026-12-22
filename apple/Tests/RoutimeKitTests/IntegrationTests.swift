@@ -34,8 +34,8 @@ final class IntegrationTests: XCTestCase {
         struct AgentCreated: Decodable { var token: String }
         let created: AgentCreated = try await c.send("POST", "agents", body: Body(name: "Agente de teste"))
         let agent = APIClient(config: .init(baseURL: url, token: created.token))
-        let _: RoutimeTask = try await agent.send("POST", "agent/tasks/\(t.id)/claim")
-        let _: RoutimeTask = try await agent.send("POST", "agent/tasks/\(t.id)/deliver", body: Body(note: "Pronto"))
+        let _: Empty = try await agent.send("POST", "agent/tasks/\(t.id)/claim")
+        let _: Empty = try await agent.send("POST", "agent/tasks/\(t.id)/deliver", body: Body(note: "Pronto"))
 
         let board = try await c.board()
         XCTAssertTrue(board.tasks(in: .verify).contains { $0.id == t.id })
@@ -45,8 +45,8 @@ final class IntegrationTests: XCTestCase {
         // Devolver outra
         let r = try await c.createTask(.init(lifeAreaId: core.id, title: "Devolver", urgency: .today, weight: .low, estimateMinutes: 20, scheduledFor: today))
         _ = try await c.delegate(r.id, briefing: "Y")
-        let _: RoutimeTask = try await agent.send("POST", "agent/tasks/\(r.id)/claim")
-        let _: RoutimeTask = try await agent.send("POST", "agent/tasks/\(r.id)/deliver", body: Body(note: "ok"))
+        let _: Empty = try await agent.send("POST", "agent/tasks/\(r.id)/claim")
+        let _: Empty = try await agent.send("POST", "agent/tasks/\(r.id)/deliver", body: Body(note: "ok"))
         let back = try await c.giveBack(r.id, reason: "Falta teste")
         XCTAssertEqual(back.agentStage, .returned)
 
