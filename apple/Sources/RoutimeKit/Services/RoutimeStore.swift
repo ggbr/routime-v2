@@ -87,6 +87,36 @@ public final class RoutimeStore {
         }
     }
 
+    // MARK: Papéis
+
+    public func addArea(name: String, color: String) async {
+        if let client {
+            do { _ = try await client.createArea(name: name, color: color); await refresh() } catch { self.error = error.localizedDescription }
+        } else {
+            let id = (areas.map(\.id).max() ?? 0) + 1
+            areas.append(.init(id: id, name: name, slug: name.lowercased(), color: color, position: areas.count))
+        }
+    }
+
+    public func renameArea(_ area: LifeArea, to name: String) async {
+        if let i = areas.firstIndex(where: { $0.id == area.id }) { areas[i].name = name }
+        if let client { do { _ = try await client.renameArea(area.id, name: name) } catch { self.error = error.localizedDescription } }
+    }
+
+    public func archiveArea(_ area: LifeArea) async {
+        if let i = areas.firstIndex(where: { $0.id == area.id }) { areas[i].archived = true }
+        if let client { do { _ = try await client.archiveArea(area.id, archived: true) } catch { self.error = error.localizedDescription } }
+    }
+
+    public func mergeArea(_ area: LifeArea, into target: LifeArea) async {
+        if let client {
+            do { try await client.mergeArea(area.id, into: target.id); await refresh() } catch { self.error = error.localizedDescription }
+        } else {
+            for i in day.tasks.indices where day.tasks[i].lifeAreaId == area.id { day.tasks[i].lifeAreaId = target.id; day.tasks[i].area = target }
+            if let i = areas.firstIndex(where: { $0.id == area.id }) { areas[i].archived = true }
+        }
+    }
+
     public func publishSnapshot() {
         SharedSnapshot(freeMinutes: day.balance.free,
                        nextTasks: myTasks.filter { !$0.isDone }.prefix(3).map(\.title),

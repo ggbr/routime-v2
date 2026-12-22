@@ -119,6 +119,22 @@ public struct APIClient: Sendable {
         let _: Empty = try await send("POST", "day/\(date)/close", body: B(leftovers: leftovers.map { L(taskId: $0.taskId, action: $0.action) }))
     }
 
+    // MARK: Papéis
+
+    public func createArea(name: String, color: String) async throws -> LifeArea {
+        try await send("POST", "life-areas", body: ["name": name, "color": color])
+    }
+    public func renameArea(_ id: Int, name: String) async throws -> LifeArea {
+        try await send("PATCH", "life-areas/\(id)", body: ["name": name])
+    }
+    public func archiveArea(_ id: Int, archived: Bool) async throws -> LifeArea {
+        struct B: Encodable { var archived: Bool }
+        return try await send("PATCH", "life-areas/\(id)", body: B(archived: archived))
+    }
+    public func mergeArea(_ id: Int, into target: Int) async throws {
+        let _: Empty = try await send("POST", "life-areas/\(id)/merge", body: ["into": target])
+    }
+
     // MARK: Imprevisto
 
     public struct Disruption: Encodable {
