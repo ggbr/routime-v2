@@ -68,7 +68,7 @@ jobs:
           UDID=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$UDID"
           xcrun simctl install "$UDID" build/ios/Build/Products/Debug-iphonesimulator/Routime.app
-          for s in today week areas habits agents metrics settings; do
+          for s in today week areas agents; do
             xcrun simctl launch --terminate-running-process "$UDID" br.routime.iphone -demoChosen YES -screen $s
             sleep 4
             xcrun simctl io "$UDID" screenshot shots/iphone-$s.png
