@@ -45,8 +45,8 @@ struct DiaryView: View {
                                 .onSubmit { commit() }
                         }
                     }
+                    .frame(minHeight: viewport.size.height, alignment: .topLeading)
                 }
-                .frame(minHeight: viewport.size.height, alignment: .topLeading)
             }
             }
             HStack {
