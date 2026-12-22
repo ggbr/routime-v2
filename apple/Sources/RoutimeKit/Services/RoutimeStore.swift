@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 
 /// Estado do app. Sem servidor configurado, roda em modo demonstração com dados de exemplo.
@@ -35,6 +36,9 @@ public final class RoutimeStore {
     public var habitsWeek: [HabitWeekRow] = SampleData.habitsWeek
     public var fruits: FruitsWeek = SampleData.fruits
     public var daySettings = DaySettings(sleepStart: "22:30", sleepMinutes: 480, workLimitMinutes: 390, verificationSlots: ["11:00", "16:00"], verificationMinutes: 30)
+    /// Aparência: escuro por padrão ("dark"), "light" ou "system".
+    public var appearance: String { didSet { UserDefaults.standard.set(appearance, forKey: "appearance") } }
+    public var colorScheme: ColorScheme? { appearance == "light" ? .light : appearance == "system" ? nil : .dark }
     public var demoChosen: Bool { didSet { UserDefaults.standard.set(demoChosen, forKey: "demoChosen") } }
     public var needsEntry: Bool { client == nil && !demoChosen }
 
@@ -52,6 +56,7 @@ public final class RoutimeStore {
         serverURL = d.string(forKey: "serverURL") ?? ""
         token = d.string(forKey: "token") ?? ""
         demoChosen = d.bool(forKey: "demoChosen")
+        appearance = d.string(forKey: "appearance") ?? "dark"
         biometricLock = d.bool(forKey: "biometricLock")
         reminder = d.string(forKey: "reminder") ?? ""
         diaryTimes = (d.dictionary(forKey: "diaryTimes") as? [String: String]) ?? [:]

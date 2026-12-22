@@ -59,6 +59,12 @@ struct SettingsView: View {
 
     @ViewBuilder private var general: some View {
         @Bindable var store = store
+        Section("Aparência") {
+            Picker("Tema", selection: $store.appearance) {
+                Text("Escuro").tag("dark"); Text("Claro").tag("light"); Text("Igual ao sistema").tag("system")
+            }
+            .pickerStyle(.segmented)
+        }
         Section("Servidor") {
             TextField("Endereço (https://…)", text: $store.serverURL)
                 .autocorrectionDisabled()

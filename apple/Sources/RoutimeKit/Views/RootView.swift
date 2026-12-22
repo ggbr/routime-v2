@@ -53,6 +53,7 @@ public struct RoutimeRoot: View {
         .environment(store)
         .environment(\.locale, Locale(identifier: "pt_BR"))
         .tint(.blue)
+        .preferredColorScheme(store.colorScheme)
         .sheet(isPresented: $store.showPalette) { CommandPalette().environment(store) }
         .sheet(isPresented: Binding(get: { store.needsEntry }, set: { _ in })) { EntryView().environment(store).interactiveDismissDisabled() }
     }

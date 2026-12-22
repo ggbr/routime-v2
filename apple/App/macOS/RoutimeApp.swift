@@ -25,7 +25,7 @@ struct RoutimeApp: App {
         }
 
         MenuBarExtra("Routime", systemImage: "leaf") {
-            MenuBarContent().environment(store)
+            MenuBarContent().environment(store).preferredColorScheme(store.colorScheme)
         }
         .menuBarExtraStyle(.window)
     }
