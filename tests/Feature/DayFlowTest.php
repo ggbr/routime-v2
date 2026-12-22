@@ -60,7 +60,7 @@ class DayFlowTest extends RoutimeTestCase
     {
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/tasks')->assertUnauthorized();
-        $cfg = config('routime.user');
+        $cfg = ['email' => 'eu@routime.local', 'password' => 'senha-de-desenvolvimento'];
         $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => 'errada', 'device_name' => 'mac'])->assertStatus(422);
         $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => $cfg['password'], 'device_name' => 'mac'])->assertOk()->assertJsonStructure(['token']);
     }
@@ -129,5 +129,23 @@ class DayFlowTest extends RoutimeTestCase
         $this->assertSame($lastWeek, $c['date']);
         $this->assertSame('Semana difícil, mas fechei o relatório', $c['first_words']);
         $this->assertSame(['Tarefa'], $c['tasks_done']);
+    }
+
+    public function test_install_command_creates_first_user_with_generated_password_once(): void
+    {
+        \App\Models\User::query()->delete();
+        $this->artisan('routime:install', ['--email' => 'dono@exemplo.com'])->expectsOutputToContain('Senha gerada')->assertSuccessful();
+        $u = \App\Models\User::first();
+        $this->assertSame('dono@exemplo.com', $u->email);
+        $this->artisan('routime:install', ['--email' => 'outro@exemplo.com'])->expectsOutputToContain('Já existe um usuário')->assertSuccessful();
+        $this->assertSame(1, \App\Models\User::count());
+        $this->artisan('routime:install')->assertSuccessful(); // sem e-mail só falha se for criar
+    }
+
+    public function test_user_can_change_password(): void
+    {
+        $this->putJson('/api/auth/password', ['current_password' => 'errada', 'password' => 'nova-senha-forte', 'password_confirmation' => 'nova-senha-forte'])->assertStatus(422);
+        $this->putJson('/api/auth/password', ['current_password' => 'senha-de-desenvolvimento', 'password' => 'nova-senha-forte', 'password_confirmation' => 'nova-senha-forte'])->assertNoContent();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('nova-senha-forte', \App\Models\User::first()->password));
     }
 }

@@ -19,6 +19,6 @@ return [
     // Entrega parada em "verify" há mais que isso vira alerta.
     'stale_delivery_hours' => 24,
 
-    // Usuário único semeado.
-    'user' => ['email' => env('ROUTIME_USER_EMAIL', 'eu@routime.local'), 'password' => env('ROUTIME_USER_PASSWORD', 'troque-esta-senha')],
+    // Usuário único criado por `php artisan routime:install` (sem senha padrão).
+    'user' => ['email' => env('ROUTIME_USER_EMAIL'), 'password' => env('ROUTIME_USER_PASSWORD')],
 ];

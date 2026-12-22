@@ -19,6 +19,7 @@ Route::post('auth/token', [AuthController::class, 'token'])->middleware('throttl
 
 // Rotas do usuário (app de Mac e iPhone).
 Route::middleware(['auth:sanctum', 'user.only'])->group(function () {
+    Route::put('auth/password', [AuthController::class, 'password']);
     Route::delete('auth/token', [AuthController::class, 'revoke']);
 
     Route::post('life-areas/{lifeArea}/merge', [LifeAreaController::class, 'merge']);

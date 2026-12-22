@@ -2,23 +2,19 @@
 
 namespace Database\Seeders;
 
-use App\Models\LifeArea;
-use App\Models\User;
+use App\Services\Installer;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
+/** Só para desenvolvimento e testes. Em produção use `php artisan routime:install`. */
 class DatabaseSeeder extends Seeder
 {
-    public function run(): void
+    public function run(Installer $installer): void
     {
-        // Papéis provisórios: podem ser renomeados ou juntados depois sem perder histórico.
-        $areas = [['Sono', '#5E5CE6'], ['Eu', '#34C759'], ['Core', '#0A84FF'], ['Persona', '#FF375F'], ['Casa', '#FF9F0A'], ['Igreja', '#AF52DE']];
-        foreach ($areas as $i => [$name, $color]) {
-            LifeArea::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name, 'color' => $color, 'position' => $i]);
-        }
+        if (app()->isProduction()) {
+            $this->command?->error('Não rode o seed em produção. Use: php artisan routime:install --email=voce@exemplo.com');
 
-        $cfg = config('routime.user');
-        User::firstOrCreate(['email' => $cfg['email']], ['name' => 'Eu', 'password' => Hash::make($cfg['password'])]);
+            return;
+        }
+        $installer->run(config('routime.user.email') ?: 'eu@routime.local', config('routime.user.password') ?: 'senha-de-desenvolvimento');
     }
 }

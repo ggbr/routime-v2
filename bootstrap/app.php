@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Atrás do balanceador do Laravel Cloud: confia no X-Forwarded-* para gerar URLs https.
+        $middleware->trustProxies(at: '*');
         $middleware->alias([
             'user.only' => \App\Http\Middleware\UserOnly::class,
             'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,

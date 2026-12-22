@@ -23,7 +23,8 @@ Este documento é o contrato dos apps de Mac e iPhone. Mudanças que quebram aqu
 - O agente só leva `with_agent → verify` (ou anota progresso). Só o usuário usa `ok` e `returned`.
 
 ## Auth
-- `POST /auth/token` `{email, password, device_name}` → `{token}` (usuário único semeado por `ROUTIME_USER_EMAIL`/`ROUTIME_USER_PASSWORD`)
+- `POST /auth/token` `{email, password, device_name}` → `{token}` (usuário único criado por `php artisan routime:install`)
+- `PUT /auth/password` `{current_password, password, password_confirmation}` → `204` (mínimo 10 caracteres).
 - `DELETE /auth/token` revoga o token atual.
 - Tokens de agente: `POST /agents` (ver Agentes). Têm habilidade `agent` e só alcançam `/agent/*` e `/mcp`; nas rotas do usuário recebem `403`. O agente nunca aprova a própria entrega.
 

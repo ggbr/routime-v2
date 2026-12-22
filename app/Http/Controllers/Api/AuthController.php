@@ -22,6 +22,18 @@ class AuthController extends Controller
         return response()->json(['token' => $user->createToken($data['device_name'], ['*'])->plainTextToken]);
     }
 
+    public function password(Request $request): JsonResponse
+    {
+        $data = $request->validate(['current_password' => 'required|string', 'password' => 'required|string|min:10|confirmed']);
+        $user = $request->user();
+        if (! Hash::check($data['current_password'], $user->password)) {
+            throw ValidationException::withMessages(['current_password' => ['Senha atual incorreta.']]);
+        }
+        $user->update(['password' => Hash::make($data['password'])]);
+
+        return response()->json(null, 204);
+    }
+
     public function revoke(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
