@@ -2,3 +2,4 @@
 *.xcodeproj
 DerivedData/
 App/Widgets/Info.plist
+App/macOS/Routime.entitlements

@@ -1,5 +1,4 @@
 import SwiftUI
-import Carbon.HIToolbox
 import RoutimeKit
 
 @main
@@ -10,7 +9,7 @@ struct RoutimeApp: App {
         WindowGroup {
             RoutimeRoot(store: store)
                 .frame(minWidth: 760, minHeight: 520)
-                .onAppear { HotKey.register { store.showQuickCapture = true; NSApp.activate(ignoringOtherApps: true) } }
+                .onAppear { HotKey.register(action: { store.showQuickCapture = true; NSApp.activate(ignoringOtherApps: true) }) }
                 .sheet(isPresented: Bindable(store).showQuickCapture) {
                     QuickCapturePanel(store: store)
                 }
@@ -32,29 +31,11 @@ struct RoutimeApp: App {
     }
 }
 
-/// Folha de captura rápida (⌃Espaço).
+/// Folha de captura rápida (atalho global, configurável em Ajustes).
 struct QuickCapturePanel: View {
     var store: RoutimeStore
     var body: some View {
         QuickCaptureView { store.showQuickCapture = false }.environment(store)
-    }
-}
-
-/// Atalho global ⌃Espaço, mesmo com outro app em primeiro plano.
-enum HotKey {
-    nonisolated(unsafe) static var handler: (() -> Void)?
-    nonisolated(unsafe) private static var ref: EventHotKeyRef?
-
-    static func register(_ action: @escaping () -> Void) {
-        guard ref == nil else { return }
-        handler = action
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            DispatchQueue.main.async { HotKey.handler?() }
-            return noErr
-        }, 1, &spec, nil, nil)
-        let id = EventHotKeyID(signature: OSType(0x52544D45), id: 1)
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey), id, GetApplicationEventTarget(), 0, &ref)
     }
 }
 

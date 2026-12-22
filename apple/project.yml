@@ -10,6 +10,10 @@ targets:
     type: application
     platform: macOS
     sources: [App/macOS]
+    entitlements:
+      path: App/macOS/Routime.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
     dependencies: [{ package: RoutimeKit }]
     settings:
       base:
@@ -20,6 +24,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: "O Routime controla a Música para tocar, pausar e trocar de faixa."
   Routime-iOS:
     type: application
     platform: iOS
@@ -31,6 +36,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: br.routime.iphone
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Proteger o Routime com Face ID."
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: "Controlar a música tocando no seu iPhone."
         PRODUCT_NAME: Routime
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic

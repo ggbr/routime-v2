@@ -48,6 +48,7 @@ jobs:
           ROUTIME_URL: http://127.0.0.1:8000
           ROUTIME_EMAIL: eu@routime.local
           ROUTIME_PASSWORD: troque-esta-senha
+          ROUTIME_SHOTS: ${{ github.workspace }}/apple/shots
         run: swift build && swift test
       - name: Gerar projeto Xcode
         working-directory: apple

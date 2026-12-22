@@ -70,6 +70,7 @@ struct TodayView: View {
     private var right: some View {
         VStack(spacing: 14) {
             FocusCard()
+            MusicCard()
             VerificationCard()
             LinksCard()
         }
@@ -92,6 +93,7 @@ struct TodayView: View {
             VStack(spacing: 14) {
                 header
                 FocusCard()
+                MusicCard()
                 left
                 DiaryView().frame(minHeight: 320)
                 VerificationCard()

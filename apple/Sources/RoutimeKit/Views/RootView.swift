@@ -43,6 +43,12 @@ public struct RoutimeRoot: View {
             }
             #endif
         }
+        .overlay { if store.locked { LockOverlay() } }
+        .task {
+            Notifier.shared.onOpenAgents = { store.section = .agents }
+            Notifier.shared.setUp()
+            if store.locked { await store.unlock() }
+        }
         .environment(store)
         .environment(\.locale, Locale(identifier: "pt_BR"))
         .tint(.blue)
@@ -88,6 +94,19 @@ struct SegmentedHost<Content: View>: View {
             Picker("", selection: $current) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }
                 .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.top, 8)
             content(current)
+        }
+    }
+}
+
+struct LockOverlay: View {
+    @Environment(RoutimeStore.self) private var store
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.regularMaterial).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Image(systemName: "lock.fill").font(.largeTitle)
+                Button("Desbloquear") { Task { await store.unlock() } }.buttonStyle(.borderedProminent)
+            }
         }
     }
 }

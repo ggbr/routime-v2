@@ -6,10 +6,13 @@ struct SettingsView: View {
     @State private var password = ""
     @State private var message: String?
     @State private var agentName = ""
+    #if os(macOS)
+    @State private var hotKey = HotKeyChoice.saved
+    #endif
     @State private var newToken: String?
 
     static let shortcuts: [(String, String)] = [
-        ("Nova tarefa", "⌘N"), ("Captura rápida (qualquer app)", "⌃Espaço"), ("Imprevisto", "⇧⌘I"),
+        ("Nova tarefa", "⌘N"), ("Captura rápida (qualquer app)", "⌃⌥Espaço, configurável"), ("Imprevisto", "⇧⌘I"),
         ("Ir para hoje", "⌘T"), ("Buscar ou comandar", "⌘K"), ("Verificar entregas", "⇧⌘V"),
         ("Fechar o dia", "⇧⌘E"), ("Atualizar", "⌘R"),
     ]
@@ -59,6 +62,15 @@ struct SettingsView: View {
                 #endif
                 Text("Blocos de verificação e permissões: veja Carga e saldo.").font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Segurança") {
+                Toggle(isOn: $store.biometricLock) { Label("Pedir Touch ID ou Face ID ao abrir", systemImage: "touchid") }
+            }
+            #if os(macOS)
+            Section("Captura rápida") {
+                Picker("Atalho global", selection: $hotKey) { ForEach(HotKeyChoice.allCases) { Text($0.title).tag($0) } }
+                    .onChange(of: hotKey) { _, new in HotKey.register(new) }
+            }
+            #endif
             Section("Mais") {
                 NavigationLink("Atalhos de À mão") { LinksEditor() }
                 NavigationLink("Cofre") { VaultView() }

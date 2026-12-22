@@ -16,6 +16,8 @@ public final class RoutimeStore {
     public var links: [QuickLink] = SampleData.links
     public var error: String?
     public var isLoading = false
+    public var biometricLock: Bool { didSet { UserDefaults.standard.set(biometricLock, forKey: "biometricLock") } }
+    public var locked = false
     public var section: AppSection = AppSection.launch
     public var showQuickCapture = false
     public var showPalette = false
@@ -42,6 +44,8 @@ public final class RoutimeStore {
         serverURL = d.string(forKey: "serverURL") ?? ""
         token = d.string(forKey: "token") ?? ""
         demoChosen = d.bool(forKey: "demoChosen")
+        biometricLock = d.bool(forKey: "biometricLock")
+        locked = d.bool(forKey: "biometricLock")
         let date = Dates.string()
         let blocks = SampleData.blocks(date: date)
         day = DayPayload(date: date, closed: false, balance: SampleData.balance(for: blocks),
@@ -70,6 +74,7 @@ public final class RoutimeStore {
             habitsWeek = (try? await client.habitsWeek()) ?? habitsWeek
             fruits = (try? await client.fruitsWeek()) ?? fruits
             daySettings = (try? await client.daySettings()) ?? daySettings
+            Notifier.shared.scheduleVerification(slots: daySettings.verificationSlots)
             publishSnapshot()
             error = nil
         } catch {
@@ -186,6 +191,8 @@ public final class RoutimeStore {
             if let i = areas.firstIndex(where: { $0.id == area.id }) { areas[i].archived = true }
         }
     }
+
+    public func unlock() async { if await Biometrics.unlock() { locked = false } }
 
     public func publishSnapshot() {
         SharedSnapshot(freeMinutes: day.balance.free,
