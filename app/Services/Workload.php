@@ -7,12 +7,10 @@ use Illuminate\Support\Carbon;
 
 class Workload
 {
-    public const DEFAULT_CAPACITY_MINUTES = 360;
-
     /** @return array{capacity:int, planned:int, mine:int, review:int, remaining:int, ratio:float, status:string} */
     public function forDay(Carbon $day, ?int $capacity = null): array
     {
-        $capacity ??= self::DEFAULT_CAPACITY_MINUTES;
+        $capacity ??= config('routime.day_capacity_minutes');
         $tasks = Task::whereDate('scheduled_for', $day)->get();
 
         $mine = $tasks->where('assignee.value', 'me')->sum->workloadMinutes();

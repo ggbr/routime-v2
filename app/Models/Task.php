@@ -41,11 +41,11 @@ class Task extends Model
         return $this->hasMany(TaskEvent::class)->orderBy('id');
     }
 
-    /** Minutos que esta tarefa pesa na carga do dia (tarefa de agente pesa só a revisão). */
+    /** Minutos que esta tarefa pesa na carga do dia (tarefa de agente pesa só o tempo fixo de delegar e revisar). */
     public function workloadMinutes(): int
     {
         if ($this->assignee === Assignee::Agent) {
-            return max(10, (int) ceil($this->estimate_minutes * 0.25));
+            return config('routime.agent_review_minutes');
         }
 
         return $this->estimate_minutes;
