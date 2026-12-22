@@ -5,6 +5,8 @@ public enum AppSection: String, CaseIterable, Identifiable, Hashable {
     public var id: String { rawValue }
     /// Seção inicial; `-screen agents` na linha de comando abre direto nela (usado nas capturas de tela).
     static var launch: AppSection { AppSection(rawValue: UserDefaults.standard.string(forKey: "screen") ?? "") ?? .today }
+    /// iPhone: Dia, Semana, Papéis e Agentes. Hábitos, Diário, Métricas e Ajustes ficam dentro delas.
+    static let phoneTabs: [AppSection] = [.today, .week, .areas, .agents]
     var title: String {
         switch self { case .today: "Hoje"; case .week: "Semana"; case .areas: "Papéis"; case .habits: "Hábitos"; case .diary: "Diário"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
     }
@@ -33,8 +35,8 @@ public struct RoutimeRoot: View {
             }
             #else
             TabView(selection: Binding(get: { store.section }, set: { store.section = $0 })) {
-                ForEach(AppSection.allCases) { s in
-                    NavigationStack { detail(s) }
+                ForEach(AppSection.phoneTabs) { s in
+                    NavigationStack { phoneDetail(s) }
                         .tabItem { Label(s.title, systemImage: s.icon) }
                         .tag(s)
                 }
@@ -42,9 +44,19 @@ public struct RoutimeRoot: View {
             #endif
         }
         .environment(store)
+        .environment(\.locale, Locale(identifier: "pt_BR"))
         .tint(.blue)
         .sheet(isPresented: $store.showPalette) { CommandPalette().environment(store) }
         .sheet(isPresented: Binding(get: { store.needsEntry }, set: { _ in })) { EntryView().environment(store).interactiveDismissDisabled() }
+    }
+
+    /// No iPhone, seções relacionadas aparecem num seletor no topo.
+    @ViewBuilder private func phoneDetail(_ s: AppSection) -> some View {
+        switch s {
+        case .areas: SegmentedHost(options: [(AppSection.areas, "Papéis"), (.habits, "Hábitos"), (.diary, "Diário")]) { detail($0) }
+        case .week: SegmentedHost(options: [(AppSection.week, "Árvore"), (.metrics, "Colher")]) { detail($0) }
+        default: detail(s)
+        }
     }
 
     @ViewBuilder private func detail(_ s: AppSection) -> some View {
@@ -57,6 +69,25 @@ public struct RoutimeRoot: View {
         case .agents: AgentsView()
         case .metrics: MetricsView()
         case .settings: SettingsView()
+        }
+    }
+}
+
+struct SegmentedHost<Content: View>: View {
+    var options: [(AppSection, String)]
+    @State private var current: AppSection
+    @ViewBuilder var content: (AppSection) -> Content
+
+    init(options: [(AppSection, String)], @ViewBuilder content: @escaping (AppSection) -> Content) {
+        self.options = options; self.content = content
+        _current = State(initialValue: options[0].0)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $current) { ForEach(options, id: \.0) { Text($0.1).tag($0.0) } }
+                .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.top, 8)
+            content(current)
         }
     }
 }

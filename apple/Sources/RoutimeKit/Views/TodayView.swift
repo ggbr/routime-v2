@@ -6,6 +6,7 @@ struct TodayView: View {
     @State private var showingNew = false
     @State private var showingClose = false
     @State private var showingDisruption = false
+    @State private var showingSettings = false
 
     var body: some View {
         GeometryReader { geo in
@@ -18,6 +19,11 @@ struct TodayView: View {
                 Button { showingNew = true } label: { Label("Nova tarefa", systemImage: "plus") }
                     .keyboardShortcut("n", modifiers: .command)
             }
+            #if os(iOS)
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showingSettings = true } label: { Label("Ajustes", systemImage: "gearshape") }
+            }
+            #endif
             ToolbarItem {
                 Button { showingDisruption = true } label: { Label("Imprevisto", systemImage: "bolt") }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
@@ -34,6 +40,7 @@ struct TodayView: View {
         .sheet(isPresented: $showingNew) { NewTaskSheet() }
         .sheet(isPresented: $showingClose) { CloseDaySheet() }
         .sheet(isPresented: $showingDisruption) { DisruptionSheet() }
+        .sheet(isPresented: $showingSettings) { NavigationStack { SettingsView() }.environment(store) }
         .task { await store.refresh() }
         .refreshable { await store.refresh() }
     }
