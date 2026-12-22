@@ -62,7 +62,7 @@ class TaskController extends Controller
         $this->workflow->log($task, 'created', Assignee::Me);
         $this->ledger->syncTask($task);
 
-        return response()->json($task->load('area'), 201);
+        return response()->json($task->refresh()->load("area"), 201);
     }
 
     public function show(Task $task): JsonResponse
