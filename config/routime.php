@@ -1,10 +1,21 @@
 <?php
 
 return [
-    // Minutos do usuário gastos por tarefa delegada a agente (delegar + revisar).
-    // Regra inicial, fácil de mudar; o tempo do agente não desconta do saldo.
-    'agent_review_minutes' => (int) env('ROUTIME_AGENT_REVIEW_MINUTES', 10),
+    // Fuso do usuário: define "hoje" e as horas dos blocos.
+    'timezone' => env('ROUTIME_TIMEZONE', 'America/Sao_Paulo'),
 
-    // Capacidade padrão do dia, em minutos.
-    'day_capacity_minutes' => (int) env('ROUTIME_DAY_CAPACITY_MINUTES', 360),
+    // Regra inicial de tarefa delegada, fácil de mudar (ver docs/api.md).
+    'briefing_minutes' => (int) env('ROUTIME_BRIEFING_MINUTES', 5),
+    'verify_minutes' => (int) env('ROUTIME_VERIFY_MINUTES', 10),
+
+    // Blocos gerados em todo dia.
+    'sleep' => ['start' => '22:30', 'minutes' => 480],
+    'verification_slots' => ['11:00', '16:00'],
+    'verification_minutes' => 30,
+
+    // Entrega parada em "verify" há mais que isso vira alerta.
+    'stale_delivery_hours' => 24,
+
+    // Usuário único semeado.
+    'user' => ['email' => env('ROUTIME_USER_EMAIL', 'eu@routime.local'), 'password' => env('ROUTIME_USER_PASSWORD', 'troque-esta-senha')],
 ];

@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature;
+
+class DayFlowTest extends RoutimeTestCase
+{
+    public function test_disruption_previews_overflow_and_candidates_by_weight_and_protects_fixed(): void
+    {
+        $this->task(['title' => 'Baixa', 'weight' => 'low', 'estimate_minutes' => 120]);
+        $this->task(['title' => 'Alta', 'weight' => 'high', 'estimate_minutes' => 120]);
+        $this->task(['title' => 'Fixa', 'weight' => 'low', 'fixed' => true, 'estimate_minutes' => 120]);
+        $this->postJson('/api/blocks', ['date' => $this->today(), 'minutes' => 480, 'life_area_id' => $this->area('eu'), 'title' => 'Enchimento']);
+        $free = $this->getJson('/api/balance/'.$this->today())->json('free');
+
+        $p = $this->postJson('/api/day/'.$this->today().'/disruption/preview', ['title' => 'Urgência', 'life_area_id' => $this->area('persona'), 'minutes' => $free + 60])
+            ->assertOk()->json();
+        $this->assertSame(60, $p['overflow_minutes']);
+        $this->assertSame(['Baixa', 'Alta'], collect($p['candidates'])->pluck('title')->all());
+        $this->assertCount(1, $p['suggested']);
+
+        // Preview não muda nada.
+        $this->assertSame($free, $this->getJson('/api/balance/'.$this->today())->json('free'));
+
+        $tomorrow = now(config('routime.timezone'))->addDay()->toDateString();
+        $r = $this->postJson('/api/day/'.$this->today().'/disruption', ['title' => 'Urgência', 'life_area_id' => $this->area('persona'), 'minutes' => $free + 60,
+            'urgency' => 'now', 'weight' => 'high', 'yield' => $p['suggested']])->assertCreated()->json();
+        $this->assertSame(60, $r['balance']['free']);
+        $this->assertSame('Baixa', collect($this->getJson('/api/tasks?date='.$tomorrow)->json())->first()['title']);
+    }
+
+    public function test_diary_blocks_search_similar_and_close_day_snapshot(): void
+    {
+        $t = $this->task(['title' => 'Entrega do relatório']);
+        $this->postJson('/api/diary/'.$this->today().'/blocks', ['type' => 'text', 'content' => 'Reunião foi produtiva'])->assertCreated();
+        $this->postJson('/api/diary/'.$this->today().'/blocks', ['type' => 'heading', 'content' => 'Resumo'])->assertCreated();
+        $this->postJson("/api/tasks/{$t['id']}/complete");
+        $left = $this->task(['title' => 'Sobrou']);
+        $this->assertSame('Reunião foi produtiva', $this->getJson('/api/diary/search?q=produtiva')->json('0.snippet'));
+
+        $c = $this->postJson('/api/day/'.$this->today().'/close', ['leftovers' => [['task_id' => $left['id'], 'action' => 'week']]])->assertOk()->json();
+        $this->assertSame(1, $c['summary']['done_by_me']);
+        $this->assertSame('Entrega do relatório', $c['snapshot']['tasks_done'][0]['title']);
+        $this->assertCount(3, $c['snapshot']['diary_blocks']);
+        $this->assertNull($this->getJson('/api/tasks/'.$left['id'])->json('scheduled_for'));
+        $this->assertTrue($this->getJson('/api/day/'.$this->today())->json('closed'));
+        $this->getJson('/api/closures/'.$this->today())->assertOk();
+    }
+
+    public function test_links_and_vault_keep_secret_encrypted_and_hidden(): void
+    {
+        $this->postJson('/api/links', ['title' => 'GitHub', 'url' => 'https://github.com'])->assertCreated();
+        $v = $this->postJson('/api/vault', ['title' => 'Banco', 'username' => 'eu', 'secret' => 'segredo123'])->assertCreated()->json();
+        $this->assertArrayNotHasKey('secret', $v);
+        $this->assertArrayNotHasKey('secret', $this->getJson('/api/vault')->json('0'));
+        $this->assertNotSame('segredo123', \DB::table('vault_entries')->value('secret'));
+        $this->postJson("/api/vault/{$v['id']}/reveal")->assertJsonPath('secret', 'segredo123');
+    }
+
+    public function test_auth_token_endpoint_and_protection(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/tasks')->assertUnauthorized();
+        $cfg = config('routime.user');
+        $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => 'errada', 'device_name' => 'mac'])->assertStatus(422);
+        $this->postJson('/api/auth/token', ['email' => $cfg['email'], 'password' => $cfg['password'], 'device_name' => 'mac'])->assertOk()->assertJsonStructure(['token']);
+    }
+}

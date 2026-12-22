@@ -5,19 +5,22 @@ namespace App\Models;
 use App\Enums\AgentStage;
 use App\Enums\Assignee;
 use App\Enums\TaskStatus;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Enums\Urgency;
+use App\Enums\Weight;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
 {
-    use HasFactory;
+    protected $attributes = ['assignee' => 'me', 'status' => 'todo', 'urgency' => 'today', 'weight' => 'medium', 'fixed' => false,
+        'estimate_minutes' => 30, 'briefing_minutes' => 5, 'verify_minutes' => 10, 'returned_count' => 0];
 
     protected $fillable = [
-        'life_area_id', 'title', 'notes', 'assignee', 'status', 'agent_stage',
-        'estimate_minutes', 'priority', 'scheduled_for',
-        'completed_by', 'completed_by_name', 'completed_at',
+        'life_area_id', 'title', 'notes', 'assignee', 'status', 'agent_stage', 'stage_changed_at',
+        'urgency', 'weight', 'fixed', 'estimate_minutes', 'briefing', 'done_criteria', 'checklist',
+        'briefing_minutes', 'verify_minutes', 'scheduled_for', 'starts_at',
+        'completed_by', 'completed_by_name', 'completed_at', 'returned_count',
     ];
 
     protected function casts(): array
@@ -26,7 +29,12 @@ class Task extends Model
             'assignee' => Assignee::class,
             'status' => TaskStatus::class,
             'agent_stage' => AgentStage::class,
-            'scheduled_for' => 'date',
+            'urgency' => Urgency::class,
+            'weight' => Weight::class,
+            'fixed' => 'boolean',
+            'checklist' => 'array',
+            'scheduled_for' => 'date:Y-m-d',
+            'stage_changed_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
     }
@@ -41,13 +49,8 @@ class Task extends Model
         return $this->hasMany(TaskEvent::class)->orderBy('id');
     }
 
-    /** Minutos que esta tarefa pesa na carga do dia (tarefa de agente pesa só o tempo fixo de delegar e revisar). */
-    public function workloadMinutes(): int
+    public function isAgent(): bool
     {
-        if ($this->assignee === Assignee::Agent) {
-            return config('routime.agent_review_minutes');
-        }
-
-        return $this->estimate_minutes;
+        return $this->assignee === Assignee::Agent;
     }
 }
