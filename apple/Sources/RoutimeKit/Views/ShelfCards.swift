@@ -44,18 +44,18 @@ struct FocusCard: View {
             HStack {
                 if started {
                     Button(running ? "Pausar" : "Retomar") { running.toggle(); updateActivity() }
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .buttonStyle(CapsuleButtonStyle())
                     Button("Concluir") {
                         if let task { Task { await store.toggle(task) } }
                         running = false; started = false; remaining = minutes * 60; updateActivity()
                     }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(task == nil)
+                    .buttonStyle(CapsuleButtonStyle(prominent: true)).disabled(task == nil)
                 } else {
                     Button("Iniciar") {
                         Notifier.shared.requestAuthorization()
                         started = true; running = true; updateActivity()
                     }
-                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                    .buttonStyle(CapsuleButtonStyle(prominent: true))
                 }
             }
         }
@@ -107,6 +107,16 @@ struct HandPanel: View {
             Divider()
             Label("Lembrete", systemImage: "bell").font(.subheadline).foregroundStyle(.secondary)
             TextField("Anote algo para não esquecer", text: $store.reminder, axis: .vertical).textFieldStyle(.plain)
+            if let note = store.similar, let excerpt = note.excerpt, !excerpt.isEmpty {
+                Divider()
+                Button { Task { await store.shiftDiary(Dates.days(from: store.diaryDate, to: note.date)); store.section = .diary } } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label("Do diário", systemImage: "book").font(.subheadline).foregroundStyle(.secondary)
+                        Text(excerpt).lineLimit(2).multilineTextAlignment(.leading)
+                        Text("\(DiaryTabView.pretty(note.date))\(note.reason.map { " · " + $0 } ?? "")").font(.caption).foregroundStyle(.secondary)
+                    }
+                }.buttonStyle(.plain)
+            }
         }
         .sheet(isPresented: $showingVault) { NavigationStack { VaultView() }.environment(store).frame(minWidth: 380, minHeight: 360) }
     }
@@ -128,8 +138,8 @@ struct VerificationCard: View {
                     AreaDot(area: task.area)
                     Text(task.title).lineLimit(2)
                     Spacer()
-                    Button("Ok") { Task { await store.approve(task) } }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
-                    Button("Devolver") { Task { await store.giveBack(task, reason: "Ajustar") } }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+                    Button("Ok") { Task { await store.approve(task) } }.buttonStyle(CapsuleButtonStyle(prominent: true))
+                    Button("Devolver") { Task { await store.giveBack(task, reason: "Ajustar") } }.buttonStyle(CapsuleButtonStyle())
                 }
             }
         }

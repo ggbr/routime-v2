@@ -85,7 +85,7 @@ struct DiaryBlockRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            Text(time ?? "").padding(.top, 8).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Text(time ?? "").padding(.top, 9).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .frame(width: gutter - 12, alignment: .trailing).padding(.trailing, 12)
             HStack(alignment: .top, spacing: 8) {
                 switch block.type {
@@ -104,13 +104,14 @@ struct DiaryBlockRow: View {
                     .lineLimit(1...30)
                     .fixedSize(horizontal: false, vertical: true)
                     .lineSpacing(12)
-                    .padding(.top, 6)
+                    .padding(.vertical, 6)
                     .font(.system(size: block.type == .heading ? 17 : 15, weight: block.type == .heading ? .semibold : .regular))
+                    .fontWeight(block.type == .heading ? .semibold : .regular)
                     .foregroundStyle(block.type == .task ? Color.secondary : Color.primary)
                     .italic(block.type == .quote)
                     .onSubmit { Task { await store.saveDiaryBlock(block) } }
             }
-            .padding(.trailing, 12)
+            .padding(.leading, 8).padding(.trailing, 12)
         }
         .frame(minHeight: line, alignment: .topLeading)
     }

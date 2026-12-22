@@ -4,33 +4,50 @@ import SwiftUI
 struct HabitsView: View {
     @Environment(RoutimeStore.self) private var store
     @State private var showingNew = false
-    private let days = ["D", "S", "T", "Q", "Q", "S", "S"]
+    private let days = ["S", "T", "Q", "Q", "S", "S", "D"]
+
+    /// 0 = domingo … 6 = sábado, para uma data "yyyy-MM-dd".
+    static func weekday(_ date: String) -> Int {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: date) else { return -1 }
+        return Calendar(identifier: .gregorian).component(.weekday, from: d) - 1
+    }
 
     var body: some View {
         List {
             ForEach(store.habits) { habit in
-                VStack(alignment: .leading, spacing: 6) {
+                let area = store.area(habit.lifeAreaId)
+                let color = Color(hex: area?.color ?? "#30D158")
+                let week = store.habitsWeek.first { $0.habitId == habit.id }
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        AreaDot(area: store.area(habit.lifeAreaId))
+                        AreaDot(area: area)
                         Text(habit.name).font(.headline)
                         Spacer()
-                        if let streak = habit.streak, streak > 0 { Label("\(streak)", systemImage: "flame.fill").foregroundStyle(.orange) }
+                        if let streak = habit.streak, streak > 0 { Text("\(streak) dias seguidos").font(.caption).foregroundStyle(.secondary) }
                     }
-                    HStack(spacing: 4) {
-                        ForEach(0..<7, id: \.self) { i in
-                            Text(days[i]).font(.caption2.weight(.semibold)).frame(width: 20, height: 20)
-                                .background(habit.weekdays.contains(i) ? Color.accentColor.opacity(0.2) : Color.clear, in: Circle())
+                    HStack(spacing: 6) {
+                        ForEach(Array(days.enumerated()), id: \.offset) { i, label in
+                            let wd = (i + 1) % 7   // segunda = 1 … domingo = 0
+                            let day = week?.days.first { Self.weekday($0.date) == wd }
+                            let planned = habit.weekdays.contains(wd)
+                            let done = day?.status == "done" || day?.status == "minimal"
+                            let isToday = day?.date == Dates.string()
+                            Text(label).font(.caption2.weight(.semibold)).frame(width: 24, height: 24)
+                                .foregroundStyle(done ? Color.white : Color.primary)
+                                .background(Circle().fill(done ? color : Color.clear))
+                                .overlay(Circle().stroke(isToday ? Color.accentColor : (planned ? color.opacity(0.8) : Color.clear), lineWidth: isToday ? 2 : 1))
                         }
                         Spacer()
                         Text(Dates.hm(habit.minutes)).foregroundStyle(.secondary)
                     }
                     HStack {
-                        Button("Feito") { Task { await store.logHabit(habit, status: "done") } }.buttonStyle(.borderedProminent)
+                        Button("Feito") { Task { await store.logHabit(habit, status: "done") } }.buttonStyle(CapsuleButtonStyle(prominent: true))
                         if let min = habit.minimalTitle {
-                            Button("Mínimo: \(min)") { Task { await store.logHabit(habit, status: "minimal") } }
+                            Button("Mínimo: \(min)") { Task { await store.logHabit(habit, status: "minimal") } }.buttonStyle(CapsuleButtonStyle())
                         }
-                        Button("Pular") { Task { await store.logHabit(habit, status: "skipped") } }
-                    }.controlSize(.small)
+                        Button("Pular") { Task { await store.logHabit(habit, status: "skipped") } }.buttonStyle(CapsuleButtonStyle())
+                    }
                 }
                 .padding(.vertical, 4)
             }

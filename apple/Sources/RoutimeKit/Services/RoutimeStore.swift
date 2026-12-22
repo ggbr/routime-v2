@@ -20,6 +20,9 @@ public final class RoutimeStore {
     public var focusTaskId: Int?
     public var reminder: String { didSet { UserDefaults.standard.set(reminder, forKey: "reminder") } }
     public var weekPlan: [DayLoad] = []
+    public var weekTasksByDay: [String: [RoutimeTask]] = [:]
+    public var similar: SimilarNote?
+    public var closures: [ClosureRow] = SampleData.closures
     public var diaryTimes: [String: String] { didSet { UserDefaults.standard.set(diaryTimes, forKey: "diaryTimes") } }
     public var biometricLock: Bool { didSet { UserDefaults.standard.set(biometricLock, forKey: "biometricLock") } }
     public var locked = false
@@ -35,7 +38,7 @@ public final class RoutimeStore {
     public var demoChosen: Bool { didSet { UserDefaults.standard.set(demoChosen, forKey: "demoChosen") } }
     public var needsEntry: Bool { client == nil && !demoChosen }
 
-    private let today = Dates.string()
+    public let today = Dates.string()
 
     public var isDemo: Bool { client == nil }
 
@@ -80,6 +83,9 @@ public final class RoutimeStore {
             board = try? await client.board()
             metrics = (try? await client.weeklyMetrics()) ?? metrics
             habitsWeek = (try? await client.habitsWeek()) ?? habitsWeek
+            similar = try? await client.similarNote(today)
+            let from = Dates.shift(today, days: -60)
+            closures = (try? await client.closures(from: from, to: today)) ?? closures
             fruits = (try? await client.fruitsWeek()) ?? fruits
             daySettings = (try? await client.daySettings()) ?? daySettings
             Notifier.shared.scheduleVerification(slots: daySettings.verificationSlots)
@@ -310,21 +316,53 @@ public final class RoutimeStore {
     }
 
     /// Tarefas do dia (só as de hoje vêm do servidor; os outros dias ficam vazios até haver endpoint de semana).
-    public func weekTasks(on date: String) -> [RoutimeTask] { date == today ? day.tasks : [] }
+    public func weekTasks(on date: String) -> [RoutimeTask] { weekTasksByDay[date] ?? [] }
+
+    /// Arrasta uma tarefa para outro dia da semana.
+    public func moveTask(_ id: Int, to date: String) async {
+        for (d, list) in weekTasksByDay {
+            if let t = list.first(where: { $0.id == id }), d != date {
+                weekTasksByDay[d]?.removeAll { $0.id == id }
+                var moved = t; moved.scheduledFor = date
+                weekTasksByDay[date, default: []].append(moved)
+                if let i = day.tasks.firstIndex(where: { $0.id == id }) { day.tasks[i].scheduledFor = date }
+                break
+            }
+        }
+        if let client { do { try await client.moveTask(id, to: date); await loadWeekPlan() } catch { self.error = error.localizedDescription } }
+        else { recomputeDemoPlan() }
+    }
+
+    private func recomputeDemoPlan() {
+        weekPlan = weekPlan.map { var d = $0; d.planned = (weekTasksByDay[d.date] ?? []).reduce(0) { $0 + $1.minutes }; return d }
+    }
 
     public func loadWeekPlan() async {
         let monday = Dates.monday(today)
         var rows: [DayLoad] = []
+        var byDay: [String: [RoutimeTask]] = [:]
         for i in 0..<7 {
             let d = Dates.shift(monday, days: i)
-            if let client, let p = try? await client.day(d) {
-                let planned = p.work?.plannedMinutes ?? p.tasks.reduce(0) { $0 + $1.minutes }
-                rows.append(.init(date: d, planned: planned, limit: p.work?.limitMinutes ?? daySettings.workLimitMinutes))
+            if let client, let list = try? await client.tasks(on: d) {
+                let mine = list.filter { $0.assignee == .me }
+                byDay[d] = mine
+                rows.append(.init(date: d, planned: mine.reduce(0) { $0 + $1.minutes }, limit: daySettings.workLimitMinutes))
             } else {
-                let demo = [300, 390, 450, 280, 240, 90, 0]
-                rows.append(.init(date: d, planned: demo[i], limit: daySettings.workLimitMinutes))
+                rows.append(.init(date: d, planned: 0, limit: daySettings.workLimitMinutes))
             }
         }
+        if client == nil && weekTasksByDay.isEmpty {
+            // Demonstração: distribui as tarefas de exemplo pela semana.
+            for (k, t) in day.tasks.filter({ $0.assignee == .me }).enumerated() {
+                let d = Dates.shift(monday, days: [0, 1, 1, 2, 3, 4, 2][k % 7])
+                var x = t; x.scheduledFor = d; byDay[d, default: []].append(x)
+            }
+            weekTasksByDay = byDay
+            weekPlan = rows; recomputeDemoPlan()
+            return
+        }
+        if client == nil { weekPlan = rows; recomputeDemoPlan(); return }
+        weekTasksByDay = byDay
         weekPlan = rows
     }
 

@@ -278,3 +278,21 @@ public struct DayLoad: Identifiable, Hashable, Sendable {
     public var id: String { date }
     public var over: Bool { planned > limit }
 }
+
+/// Nota resgatada de um dia parecido (GET /diary/{date}/similar; nulo quando não há).
+public struct SimilarNote: Codable, Sendable {
+    public var date: String
+    public var reason: String?
+    public var excerpt: String?
+}
+
+/// Linha enxuta de GET /closures?from&to.
+public struct ClosureRow: Codable, Identifiable, Hashable, Sendable {
+    public var date: String
+    public var closedAt: String?
+    public var firstWords: String?
+    public var doneByMe: Int?
+    public var doneByAgent: Int?
+    public var tasksDone: [String]?
+    public var id: String { date }
+}

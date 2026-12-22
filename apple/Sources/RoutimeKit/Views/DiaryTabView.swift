@@ -1,41 +1,106 @@
 import SwiftUI
 
-/// Diário: busca por texto e página do dia. (Busca por sentido ainda não existe no servidor.)
+/// Diário: coluna de dias salvos com busca (trecho destacado) e a página do dia ao lado.
 struct DiaryTabView: View {
     @Environment(RoutimeStore.self) private var store
     @State private var query = ""
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Buscar no diário", text: $query)
-                    .textFieldStyle(.plain)
-                    .onSubmit { Task { await store.searchDiary(query) } }
-                    .onChange(of: query) { _, new in if new.isEmpty { store.searchHits = [] } }
-            }
-            .padding(10)
-            .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            if !query.isEmpty {
-                if store.searchHits.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                } else {
-                    List(store.searchHits) { hit in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(hit.date).font(.caption).foregroundStyle(.secondary)
-                            Text(hit.snippet)
-                        }
-                    }
-                }
-            } else {
-                DiaryView()
-            }
+        #if os(macOS)
+        HStack(spacing: 12) {
+            VStack(spacing: 10) { searchField; daysList }.frame(width: 300)
+            DiaryView()
         }
         .padding(16)
         .background(Color.windowBackground)
         .navigationTitle("Diário")
         .task { await store.refresh() }
+        #else
+        VStack(spacing: 10) {
+            searchField
+            if query.isEmpty { DiaryView() } else { daysList }
+        }
+        .padding(16)
+        .background(Color.windowBackground)
+        .navigationTitle("Diário")
+        .task { await store.refresh() }
+        #endif
+    }
+
+    private var searchField: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Buscar no diário", text: $query)
+                .textFieldStyle(.plain)
+                .onSubmit { Task { await store.searchDiary(query) } }
+                .onChange(of: query) { _, new in if new.isEmpty { store.searchHits = [] } }
+        }
+        .padding(10)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder private var daysList: some View {
+        if !query.isEmpty {
+            if store.searchHits.isEmpty { ContentUnavailableView.search(text: query) }
+            else {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(store.searchHits) { hit in
+                            Button { open(hit.date) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Self.pretty(hit.date)).font(.caption).foregroundStyle(.secondary)
+                                    Text(Self.highlight(hit.snippet, query)).lineLimit(3)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                                .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        } else {
+            ScrollView {
+                VStack(spacing: 8) {
+                    dayRow(date: store.today, words: "Hoje", done: store.myTasks.filter(\.isDone).count)
+                    ForEach(store.closures) { c in
+                        dayRow(date: c.date, words: c.firstWords ?? "", done: (c.doneByMe ?? 0) + (c.doneByAgent ?? 0))
+                    }
+                }
+            }
+        }
+    }
+
+    private func dayRow(date: String, words: String, done: Int) -> some View {
+        Button { open(date) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Text(Self.pretty(date)).font(.callout.weight(.semibold)); Spacer()
+                    Text("\(done) feitas").font(.caption).foregroundStyle(.secondary) }
+                Text(words).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+            .background(date == store.diaryDate ? Color.accentColor.opacity(0.12) : Color.cardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }.buttonStyle(.plain)
+    }
+
+    private func open(_ date: String) {
+        Task {
+            let delta = Dates.days(from: store.diaryDate, to: date)
+            if delta != 0 { await store.shiftDiary(delta) }
+            query = ""
+        }
+    }
+
+    static func pretty(_ date: String) -> String {
+        let d = DateFormatter(); d.dateFormat = "yyyy-MM-dd"
+        let f = DateFormatter(); f.locale = Locale(identifier: "pt_BR"); f.dateFormat = "EEE, d 'de' MMM"
+        let t = d.date(from: date).map(f.string) ?? date
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+
+    static func highlight(_ text: String, _ q: String) -> AttributedString {
+        var a = AttributedString(text)
+        if let r = a.range(of: q, options: .caseInsensitive) { a[r].backgroundColor = .yellow.opacity(0.4) }
+        return a
     }
 }
 

@@ -25,6 +25,12 @@ public enum Dates {
         return f.string(from: n)
     }
 
+    public static func days(from a: String, to b: String) -> Int {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        guard let x = f.date(from: a), let y = f.date(from: b) else { return 0 }
+        return Calendar(identifier: .gregorian).dateComponents([.day], from: x, to: y).day ?? 0
+    }
+
     /// Segunda-feira da semana de `date`.
     public static func monday(_ date: String) -> String {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"

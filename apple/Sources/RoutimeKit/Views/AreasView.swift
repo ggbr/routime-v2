@@ -16,10 +16,11 @@ struct AreasView: View {
                         HStack { AreaDot(area: store.area(m.lifeAreaId)); Text(m.name).font(.headline); Spacer()
                             Text("\(m.doneByMe + m.doneByAgent) feitas").foregroundStyle(.secondary).monospacedDigit() }
                         GeometryReader { geo in
-                            let total = max(1, m.doneByMe + m.doneByAgent)
-                            HStack(spacing: 2) {
-                                Rectangle().fill(Color(hex: store.area(m.lifeAreaId)?.color ?? "#8E8E93")).frame(width: geo.size.width * CGFloat(m.doneByMe) / CGFloat(total))
-                                Rectangle().fill(Color(hex: "#BF5AF2")).frame(width: geo.size.width * CGFloat(m.doneByAgent) / CGFloat(total))
+                            let biggest = CGFloat(max(1, store.metrics.map { $0.doneByMe + $0.doneByAgent }.max() ?? 1))
+                            let color = Color(hex: store.area(m.lifeAreaId)?.color ?? "#8E8E93")
+                            HStack(spacing: 0) {
+                                Rectangle().fill(color).frame(width: geo.size.width * CGFloat(m.doneByMe) / biggest)
+                                Rectangle().fill(color.opacity(0.35)).frame(width: geo.size.width * CGFloat(m.doneByAgent) / biggest)
                                 Spacer(minLength: 0)
                             }.clipShape(Capsule())
                         }.frame(height: 8)
@@ -47,6 +48,7 @@ struct AreasView: View {
                     }
                 }
             } header: { Text("Papéis").textCase(nil) }
+            #if os(iOS)
             Section {
                 HStack {
                     TextField("Nome", text: $newName)
@@ -56,6 +58,7 @@ struct AreasView: View {
                     }.disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: { Text("Novo papel").textCase(nil) }
+            #endif
         }
         .navigationTitle("Papéis")
         .alert("Renomear papel", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

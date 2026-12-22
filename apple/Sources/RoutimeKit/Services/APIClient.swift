@@ -137,6 +137,20 @@ public struct APIClient: Sendable {
         return r.secret
     }
 
+    public func similarNote(_ date: String) async throws -> SimilarNote? {
+        let data = try await request("GET", "diary/\(date)/similar")
+        if data.isEmpty || String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "null" { return nil }
+        return try? Self.decoder().decode(SimilarNote.self, from: data)
+    }
+    public func closures(from: String, to: String) async throws -> [ClosureRow] {
+        try await get("closures", query: [URLQueryItem(name: "from", value: from), URLQueryItem(name: "to", value: to)])
+    }
+    public func moveTask(_ id: Int, to date: String) async throws {
+        struct B: Encodable { var scheduledFor: String }
+        let _: Empty = try await send("PATCH", "tasks/\(id)", body: B(scheduledFor: date))
+    }
+    public func tasks(on date: String) async throws -> [RoutimeTask] { try await get("tasks", query: [URLQueryItem(name: "date", value: date)]) }
+
     public func searchDiary(_ q: String) async throws -> [DiaryHit] { try await get("diary/search", query: [URLQueryItem(name: "q", value: q)]) }
 
     public struct NewHabit: Encodable {

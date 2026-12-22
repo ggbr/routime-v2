@@ -96,12 +96,25 @@ struct ModePicker<T: Hashable & Identifiable>: View {
                     Text(title(o)).font(.callout.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 5)
                         .background(selection == o ? Color.accentColor : Color.clear, in: Capsule())
-                        .foregroundStyle(selection == o ? Color.white : Color.primary)
+                        .foregroundStyle(selection == o ? Color.white : Color.secondary)
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
-        .background(Color.primary.opacity(0.08), in: Capsule())
+        .background(Color.gray.opacity(0.22), in: Capsule())
+    }
+}
+
+/// Botão em cápsula: azul quando é a ação principal.
+struct CapsuleButtonStyle: ButtonStyle {
+    var prominent = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 14).padding(.vertical, 5)
+            .foregroundStyle(prominent ? Color.white : Color.primary)
+            .background(prominent ? Color.accentColor : Color.gray.opacity(0.22), in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

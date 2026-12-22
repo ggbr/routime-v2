@@ -56,6 +56,7 @@ public enum SampleData {
         .init(lifeAreaId: 4, name: "Persona", doneByMe: 6, doneByAgent: 8, verifyMinutes: 80, returned: 1),
         .init(lifeAreaId: 2, name: "Eu", doneByMe: 7, doneByAgent: 0, verifyMinutes: 0, returned: 0),
         .init(lifeAreaId: 6, name: "Igreja", doneByMe: 3, doneByAgent: 0, verifyMinutes: 0, returned: 0),
+        .init(lifeAreaId: 5, name: "Casa", doneByMe: 4, doneByAgent: 0, verifyMinutes: 0, returned: 0),
     ]
 
     public static let links: [QuickLink] = [
@@ -84,7 +85,7 @@ extension SampleData {
     }()
     public static let fruits = FruitsWeek(start: "2026-12-21", end: "2026-12-27", total: 3, areas: [
         .init(lifeAreaId: 3, name: "Core", color: "#FF375F", delivered: 2, items: [.init(taskId: 1, title: "Revisar PR de turmas", completedBy: .me), .init(taskId: 5, title: "Filtro de relatórios", completedBy: .agent)]),
-        .init(lifeAreaId: 4, name: "Persona", color: "#32ADE6", delivered: 1, items: [.init(taskId: 2, title: "Urgência do cliente", completedBy: .me)]),
+        .init(lifeAreaId: 4, name: "Persona", color: "#00C8D6", delivered: 1, items: [.init(taskId: 2, title: "Urgência do cliente", completedBy: .me)]),
     ])
 }
 
@@ -94,4 +95,15 @@ extension SampleData {
         .init(id: 2, name: "Leitura", lifeAreaId: 2, minutes: 30, weekdays: [0, 1, 2, 3, 4, 5, 6], startTime: nil, minimalTitle: "Ler 1 página", minimalMinutes: 5, active: true, streak: 12),
         .init(id: 3, name: "Preparar aula", lifeAreaId: 6, minutes: 40, weekdays: [3, 5], startTime: nil, minimalTitle: nil, minimalMinutes: nil, active: true, streak: 2),
     ]
+}
+
+extension SampleData {
+    public static let closures: [ClosureRow] = {
+        let t = Dates.string()
+        return [
+            .init(date: Dates.shift(t, days: -1), closedAt: nil, firstWords: "Revisão do módulo de turmas fechada; Persona estável", doneByMe: 5, doneByAgent: 3, tasksDone: []),
+            .init(date: Dates.shift(t, days: -2), closedAt: nil, firstWords: "Dia de aula da EBD e mercado", doneByMe: 4, doneByAgent: 1, tasksDone: []),
+            .init(date: Dates.shift(t, days: -7), closedAt: nil, firstWords: "Urgência da Persona pelo WhatsApp logo cedo", doneByMe: 6, doneByAgent: 2, tasksDone: []),
+        ]
+    }()
 }

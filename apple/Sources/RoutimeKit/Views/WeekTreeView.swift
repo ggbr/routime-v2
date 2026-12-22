@@ -7,13 +7,15 @@ struct WeekHost: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ModePicker(options: Mode.allCases, title: { $0.rawValue }, selection: $mode).padding(.top, 10)
+            ModePicker(options: Mode.allCases, title: { $0.rawValue }, selection: $mode).padding(.vertical, 10)
             switch mode {
             case .plant: PlantView()
             case .harvest: MetricsView()
             case .tree: WeekTreeView()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.windowBackground)
         .navigationTitle("Semana")
     }
 }
@@ -26,10 +28,10 @@ struct PlantView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                HStack(alignment: .bottom, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(store.weekPlan.enumerated()), id: \.element.id) { i, d in
                         VStack(spacing: 6) {
-                            Text(Dates.hm(d.planned)).font(.caption.monospacedDigit()).foregroundStyle(d.over ? .red : .secondary)
+                            Text(names[i]).font(.callout.weight(d.date == Dates.string() ? .bold : .regular))
                             GeometryReader { geo in
                                 ZStack(alignment: .bottom) {
                                     RoundedRectangle(cornerRadius: 8).fill(.quaternary)
@@ -38,16 +40,25 @@ struct PlantView: View {
                                 }
                             }
                             .frame(height: 60)
-                            Text(names[i]).font(.callout.weight(d.date == Dates.string() ? .bold : .regular))
-                            Text("limite \(Dates.hm(d.limit))").font(.caption2).foregroundStyle(.tertiary)
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(store.weekTasks(on: d.date)) { t in
+                            Text("\(Dates.hm(d.planned)) de \(Dates.hm(d.limit))").font(.caption2.monospacedDigit()).foregroundStyle(d.over ? .red : .secondary)
+                            VStack(alignment: .leading, spacing: 6) {
+                                let tasks = store.weekTasks(on: d.date)
+                                if tasks.isEmpty { Text("Nada plantado").font(.caption).foregroundStyle(.tertiary) }
+                                ForEach(tasks) { t in
                                     HStack(spacing: 4) { AreaDot(area: t.area); Text(t.title).font(.caption).lineLimit(2) }
+                                        .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+                                        .draggable(String(t.id))
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
                         }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let id = items.first.flatMap(Int.init) else { return false }
+                            Task { await store.moveTask(id, to: d.date) }
+                            return true
+                        }
                     }
                 }
                 .padding(14)
@@ -147,7 +158,7 @@ struct WeekTreeView: View {
                 let c = CGPoint(x: tip.x + CGFloat(k - b.fruits / 2) * 14, y: tip.y + 10)
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(Color(hex: "#FFD60A")))
             }
-            ctx.draw(Text(b.leaves.isEmpty ? "\(b.name)\n\(b.fruits) \(b.fruits == 1 ? "entrega" : "entregas")" : "\(b.name)\n\(b.careDays) de 7 dias").font(.caption2).foregroundStyle(.secondary),
+            ctx.draw(Text(b.leaves.isEmpty ? (b.fruits == 0 ? b.name : "\(b.name)\n\(b.fruits) \(b.fruits == 1 ? "entrega" : "entregas")") : "\(b.name)\n\(b.careDays) de 7 dias").font(.caption2).foregroundStyle(.secondary),
                      at: CGPoint(x: min(max(tip.x, 44), size.width - 44), y: max(tip.y - 22, 14)))
         }
     }
