@@ -9,12 +9,12 @@ struct MetricsView: View {
 
     private var rows: [Row] {
         store.metrics.flatMap { m in
-            [Row(area: m.name, who: "Eu", total: m.doneByMe), Row(area: m.name, who: "Agente", total: m.doneByAgent)]
+            [Row(area: m.name, who: "Você", total: m.doneByMe), Row(area: m.name, who: "Agentes", total: m.doneByAgent)]
         }
     }
 
-    private func total(_ title: String, _ value: Int) -> some View {
-        Card(title) { Text("\(value)").font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit() }
+    private func total(_ title: String, _ value: Int, minutes: Bool = false) -> some View {
+        Card(title) { Text(minutes ? Dates.hm(value) : "\(value)").font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit() }
     }
 
     var body: some View {
@@ -24,7 +24,7 @@ struct MetricsView: View {
                     total("Concluídas", store.metrics.reduce(0) { $0 + $1.doneByMe + $1.doneByAgent })
                     total("Por você", store.metrics.reduce(0) { $0 + $1.doneByMe })
                     total("Por agentes", store.metrics.reduce(0) { $0 + $1.doneByAgent })
-                    total("Verificação (min)", store.metrics.reduce(0) { $0 + $1.verifyMinutes })
+                    total("Verificação", store.metrics.reduce(0) { $0 + $1.verifyMinutes }, minutes: true)
                 }
                 Card("Tarefas concluídas na semana", systemImage: "chart.bar") {
                     Chart(rows) { r in
@@ -39,7 +39,7 @@ struct MetricsView: View {
                         HStack {
                             Text(m.name)
                             Spacer()
-                            Text("\(Dates.hm(m.verifyMinutes)) verificando · \(m.returned) devolvidas")
+                            Text("\(Dates.hm(m.verifyMinutes)) verificando · \(m.returned) \(m.returned == 1 ? "devolvida" : "devolvidas")")
                                 .foregroundStyle(.secondary).font(.callout)
                         }
                     }

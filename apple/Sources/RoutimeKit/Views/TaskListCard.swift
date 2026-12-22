@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TaskRow: View {
     var task: RoutimeTask
+    var focused = false
     var onToggle: () -> Void
 
     var body: some View {
@@ -23,7 +24,8 @@ struct TaskRow: View {
             }
             Spacer()
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 3).padding(.horizontal, 6)
+        .background(focused ? Color.accentColor.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -50,7 +52,10 @@ struct TaskListCard: View {
                 }
             }
             let done = store.myTasks.filter { $0.isDone }
-            if !done.isEmpty { section("Feito", done) }
+            DisclosureGroup("Feito (\(done.count))") {
+                ForEach(done) { t in TaskRow(task: t) { Task { await store.toggle(t) } } }
+            }
+            .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             Button(action: onNew) { Label("Nova tarefa", systemImage: "plus") }.buttonStyle(.borderless)
         }
         .padding(14)
@@ -67,7 +72,7 @@ struct TaskListCard: View {
             header(title)
             if tasks.isEmpty { Text("Nada aqui.").font(.callout).foregroundStyle(.tertiary) }
             ForEach(tasks) { task in
-                TaskRow(task: task) { Task { await store.toggle(task) } }
+                TaskRow(task: task, focused: task.id == store.focusTask?.id && !task.isDone) { Task { await store.toggle(task) } }
                     .contextMenu {
                         Button("Delegar a um agente", systemImage: "cpu") { Task { await store.delegate(task, briefing: task.title) } }
                     }

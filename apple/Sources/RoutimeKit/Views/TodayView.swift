@@ -13,7 +13,7 @@ struct TodayView: View {
             if geo.size.width > 900 { wide } else { compact }
         }
         .background(Color.windowBackground)
-        .navigationTitle(Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+        .navigationTitle(Self.shortDate)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -23,9 +23,6 @@ struct TodayView: View {
                     .keyboardShortcut("n", modifiers: .command)
             }
             #if os(iOS)
-            ToolbarItem(placement: .topBarLeading) {
-                Button { showingSettings = true } label: { Label("Ajustes", systemImage: "gearshape") }
-            }
             #endif
             #if os(macOS)
             ToolbarItem {
@@ -37,6 +34,7 @@ struct TodayView: View {
                 Menu {
                     Button("Imprevisto", systemImage: "bolt") { showingDisruption = true }
                     Button("Atualizar", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
+                    Button("Ajustes", systemImage: "gearshape") { showingSettings = true }
                 } label: { Label("Mais", systemImage: "ellipsis.circle") }
             }
             #endif
@@ -59,11 +57,14 @@ struct TodayView: View {
         .refreshable { await store.refresh() }
     }
 
+    static var shortDate: String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "pt_BR"); f.dateFormat = "EEE, d MMM"
+        let t = f.string(from: .now).replacingOccurrences(of: ".", with: "")
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            #if os(macOS)
-            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide)).font(.title2.weight(.semibold))
-            #endif
             if store.isDemo {
                 Label("Modo demonstração. Configure o servidor em Ajustes.", systemImage: "info.circle")
                     .font(.footnote).foregroundStyle(.secondary)

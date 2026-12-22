@@ -38,19 +38,12 @@ struct DiaryView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Color.clear.frame(width: gutter)
                             TextField("Digite / para inserir um bloco", text: $draft)
-                                .textFieldStyle(.plain).font(.system(size: 15))
-                                .padding(.leading, 12)
-                                .frame(minHeight: line)
+                                .textFieldStyle(.plain).font(.system(size: 15)).fontWeight(.regular)
+                                .padding(.leading, 12).padding(.trailing, 12)
+                                .frame(height: line, alignment: .center)
                                 .onSubmit { commit() }
-                            Menu {
-                                ForEach([DiaryBlockType.text, .heading, .todo, .quote], id: \.self) { t in
-                                    Button(label(t), systemImage: icon(t)) { Task { await store.addDiaryBlock(t) } }
-                                }
-                            } label: { Image(systemName: "plus") }
-                            .fixedSize().padding(.trailing, 12)
                         }
                     }
-                    .padding(.top, 2)
                 }
             }
             HStack {
@@ -91,24 +84,28 @@ struct DiaryBlockRow: View {
     var line: CGFloat
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(time ?? "").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 0) {
+            Text(time ?? "").padding(.top, 8).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .frame(width: gutter - 12, alignment: .trailing).padding(.trailing, 12)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 switch block.type {
                 case .todo:
                     Button { block.checked = !(block.checked ?? false); Task { await store.saveDiaryBlock(block) } } label: {
                         Image(systemName: (block.checked ?? false) ? "checkmark.square.fill" : "square")
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).padding(.top, 7)
                 case .task:
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).padding(.top, 7)
                 case .quote:
-                    Rectangle().fill(Color.accentColor).frame(width: 3, height: line - 8)
+                    Rectangle().fill(Color.accentColor).frame(width: 3, height: line - 8).padding(.top, 4)
                 default: EmptyView()
                 }
                 TextField("Escreva…", text: Binding(get: { block.content ?? "" }, set: { block.content = $0 }), axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(block.type == .heading ? .system(size: 17, weight: .semibold) : .system(size: 15))
+                    .lineLimit(1...30)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(12)
+                    .padding(.top, 6)
+                    .font(.system(size: block.type == .heading ? 17 : 15, weight: block.type == .heading ? .semibold : .regular))
                     .foregroundStyle(block.type == .task ? Color.secondary : Color.primary)
                     .italic(block.type == .quote)
                     .onSubmit { Task { await store.saveDiaryBlock(block) } }

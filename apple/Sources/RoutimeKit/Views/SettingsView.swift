@@ -85,6 +85,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .textCase(nil)
         .navigationTitle("Ajustes")
         .task { await store.loadAgents() }
     }

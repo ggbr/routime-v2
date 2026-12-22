@@ -182,6 +182,10 @@ public struct FruitsWeek: Codable, Sendable {
 }
 
 public struct Habit: Codable, Identifiable, Hashable, Sendable {
+    public init(id: Int, name: String, lifeAreaId: Int, minutes: Int, weekdays: [Int], startTime: String?, minimalTitle: String?, minimalMinutes: Int?, active: Bool?, streak: Int?) {
+        self.id = id; self.name = name; self.lifeAreaId = lifeAreaId; self.minutes = minutes; self.weekdays = weekdays
+        self.startTime = startTime; self.minimalTitle = minimalTitle; self.minimalMinutes = minimalMinutes; self.active = active; self.streak = streak
+    }
     public var id: Int
     public var name: String
     public var lifeAreaId: Int

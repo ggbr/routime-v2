@@ -36,19 +36,21 @@ extension Color {
 struct Card<Content: View>: View {
     var title: String?
     var systemImage: String?
+    var tint: Color?
     @ViewBuilder var content: Content
 
-    init(_ title: String? = nil, systemImage: String? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title; self.systemImage = systemImage; self.content = content()
+    init(_ title: String? = nil, systemImage: String? = nil, tint: Color? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title; self.systemImage = systemImage; self.tint = tint; self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
-                Label(title, systemImage: systemImage ?? "circle")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .labelStyle(.titleAndIcon)
+                HStack(spacing: 6) {
+                    if let systemImage { Image(systemName: systemImage).foregroundStyle(tint ?? .secondary) }
+                    Text(title).foregroundStyle(.secondary)
+                }
+                .font(.subheadline.weight(.semibold))
             }
             content
         }
@@ -78,5 +80,28 @@ struct RuledPaper: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Seletor de modos em cápsula (legível no claro e no escuro).
+struct ModePicker<T: Hashable & Identifiable>: View {
+    var options: [T]
+    var title: (T) -> String
+    @Binding var selection: T
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options) { o in
+                Button { selection = o } label: {
+                    Text(title(o)).font(.callout.weight(.medium))
+                        .padding(.horizontal, 14).padding(.vertical, 5)
+                        .background(selection == o ? Color.accentColor : Color.clear, in: Capsule())
+                        .foregroundStyle(selection == o ? Color.white : Color.primary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Color.primary.opacity(0.08), in: Capsule())
     }
 }

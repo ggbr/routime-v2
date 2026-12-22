@@ -10,7 +10,7 @@ public final class RoutimeStore {
     public var areas: [LifeArea] = SampleData.areas
     public var day: DayPayload
     public var diary: [DiaryBlock] = SampleData.diary
-    public var habits: [Habit] = []
+    public var habits: [Habit] = SampleData.habits
     public var board: AgentBoard?
     public var metrics: [WeeklyMetric] = SampleData.metrics
     public var links: [QuickLink] = SampleData.links
@@ -52,6 +52,7 @@ public final class RoutimeStore {
         biometricLock = d.bool(forKey: "biometricLock")
         reminder = d.string(forKey: "reminder") ?? ""
         diaryTimes = (d.dictionary(forKey: "diaryTimes") as? [String: String]) ?? [:]
+        if diaryTimes.isEmpty { let t = Dates.string(); diaryTimes = ["\(t)#1": "08:47", "\(t)#2": "09:12", "\(t)#3": "09:40"] }
         locked = d.bool(forKey: "biometricLock")
         let date = Dates.string()
         let blocks = SampleData.blocks(date: date)
@@ -75,7 +76,7 @@ public final class RoutimeStore {
             day = try await d
             links = (try? await l) ?? links
             diary = (try? await client.diary(today).blocks) ?? diary
-            habits = (try? await client.habits()) ?? []
+            habits = (try? await client.habits()) ?? habits
             board = try? await client.board()
             metrics = (try? await client.weeklyMetrics()) ?? metrics
             habitsWeek = (try? await client.habitsWeek()) ?? habitsWeek
@@ -307,6 +308,9 @@ public final class RoutimeStore {
         if let client { diary = (try? await client.diary(diaryDate).blocks) ?? [] }
         else if diaryDate != today { diary = [] } else { diary = SampleData.diary }
     }
+
+    /// Tarefas do dia (só as de hoje vêm do servidor; os outros dias ficam vazios até haver endpoint de semana).
+    public func weekTasks(on date: String) -> [RoutimeTask] { date == today ? day.tasks : [] }
 
     public func loadWeekPlan() async {
         let monday = Dates.monday(today)

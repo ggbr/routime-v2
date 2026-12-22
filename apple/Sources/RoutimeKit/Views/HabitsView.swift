@@ -8,10 +8,6 @@ struct HabitsView: View {
 
     var body: some View {
         List {
-            if store.habits.isEmpty {
-                ContentUnavailableView("Sem hábitos ainda", systemImage: "leaf",
-                                       description: Text(store.isDemo ? "Conecte o servidor em Ajustes para ver seus hábitos." : "Crie o primeiro pelo servidor ou pela API."))
-            }
             ForEach(store.habits) { habit in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -37,6 +33,12 @@ struct HabitsView: View {
                     }.controlSize(.small)
                 }
                 .padding(.vertical, 4)
+            }
+        }
+        .overlay {
+            if store.habits.isEmpty {
+                ContentUnavailableView("Sem hábitos ainda", systemImage: "leaf",
+                                       description: Text("Crie o primeiro com o botão +."))
             }
         }
         .navigationTitle("Hábitos")

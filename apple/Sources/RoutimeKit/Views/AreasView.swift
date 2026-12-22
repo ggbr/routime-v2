@@ -10,7 +10,24 @@ struct AreasView: View {
 
     var body: some View {
         List {
-            Section("Papéis") {
+            Section {
+                ForEach(store.metrics) { m in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack { AreaDot(area: store.area(m.lifeAreaId)); Text(m.name).font(.headline); Spacer()
+                            Text("\(m.doneByMe + m.doneByAgent) feitas").foregroundStyle(.secondary).monospacedDigit() }
+                        GeometryReader { geo in
+                            let total = max(1, m.doneByMe + m.doneByAgent)
+                            HStack(spacing: 2) {
+                                Rectangle().fill(Color(hex: store.area(m.lifeAreaId)?.color ?? "#8E8E93")).frame(width: geo.size.width * CGFloat(m.doneByMe) / CGFloat(total))
+                                Rectangle().fill(Color(hex: "#BF5AF2")).frame(width: geo.size.width * CGFloat(m.doneByAgent) / CGFloat(total))
+                                Spacer(minLength: 0)
+                            }.clipShape(Capsule())
+                        }.frame(height: 8)
+                        Text("Você \(m.doneByMe) · Agentes \(m.doneByAgent)").font(.caption).foregroundStyle(.secondary)
+                    }.padding(.vertical, 2)
+                }
+            } header: { Text("Semana por papel").textCase(nil) }
+            Section {
                 ForEach(store.areas.filter { $0.archived != true }) { area in
                     HStack {
                         Circle().fill(Color(hex: area.color)).frame(width: 12, height: 12)
@@ -29,8 +46,8 @@ struct AreasView: View {
                         Button("Arquivar", systemImage: "archivebox") { Task { await store.archiveArea(area) } }
                     }
                 }
-            }
-            Section("Novo papel") {
+            } header: { Text("Papéis").textCase(nil) }
+            Section {
                 HStack {
                     TextField("Nome", text: $newName)
                     Button("Adicionar") {
@@ -38,7 +55,7 @@ struct AreasView: View {
                         Task { await store.addArea(name: newName, color: color); newName = "" }
                     }.disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-            }
+            } header: { Text("Novo papel").textCase(nil) }
         }
         .navigationTitle("Papéis")
         .alert("Renomear papel", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

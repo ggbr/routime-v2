@@ -10,6 +10,7 @@ struct FocusCard: View {
     @State private var minutes = 25
     @State private var remaining = 25 * 60
     @State private var running = false
+    @State private var started = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -33,7 +34,7 @@ struct FocusCard: View {
             Text(String(format: "%d:%02d", remaining / 60, remaining % 60))
                 .font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit()
             HStack {
-                Text("de \(minutes):00").font(.caption).foregroundStyle(.secondary)
+                if started { Text("de \(minutes):00").font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 Picker("Minutos", selection: $minutes) { ForEach([15, 25, 45, 60], id: \.self) { Text("\($0) min").tag($0) } }
                     .labelsHidden().fixedSize()
@@ -41,16 +42,21 @@ struct FocusCard: View {
             }
             ProgressView(value: Double(minutes * 60 - remaining), total: Double(minutes * 60))
             HStack {
-                Button(running ? "Pausar" : "Iniciar") {
-                    if !running { Notifier.shared.requestAuthorization() }
-                    running.toggle(); updateActivity()
+                if started {
+                    Button(running ? "Pausar" : "Retomar") { running.toggle(); updateActivity() }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    Button("Concluir") {
+                        if let task { Task { await store.toggle(task) } }
+                        running = false; started = false; remaining = minutes * 60; updateActivity()
+                    }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(task == nil)
+                } else {
+                    Button("Iniciar") {
+                        Notifier.shared.requestAuthorization()
+                        started = true; running = true; updateActivity()
+                    }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule)
-                Button("Concluir") {
-                    if let task { Task { await store.toggle(task) } }
-                    running = false; remaining = minutes * 60; updateActivity()
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(task == nil)
             }
         }
         .onReceive(tick) { _ in

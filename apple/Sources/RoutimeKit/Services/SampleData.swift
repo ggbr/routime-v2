@@ -87,3 +87,11 @@ extension SampleData {
         .init(lifeAreaId: 4, name: "Persona", color: "#32ADE6", delivered: 1, items: [.init(taskId: 2, title: "Urgência do cliente", completedBy: .me)]),
     ])
 }
+
+extension SampleData {
+    public static let habits: [Habit] = [
+        .init(id: 1, name: "Correr", lifeAreaId: 2, minutes: 60, weekdays: [1, 2, 3, 4, 5], startTime: "06:30", minimalTitle: "Caminhar 10 min", minimalMinutes: 10, active: true, streak: 6),
+        .init(id: 2, name: "Leitura", lifeAreaId: 2, minutes: 30, weekdays: [0, 1, 2, 3, 4, 5, 6], startTime: nil, minimalTitle: "Ler 1 página", minimalMinutes: 5, active: true, streak: 12),
+        .init(id: 3, name: "Preparar aula", lifeAreaId: 6, minutes: 40, weekdays: [3, 5], startTime: nil, minimalTitle: nil, minimalMinutes: nil, active: true, streak: 2),
+    ]
+}

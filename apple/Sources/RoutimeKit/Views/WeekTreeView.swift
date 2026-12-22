@@ -7,8 +7,7 @@ struct WeekHost: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $mode) { ForEach(Mode.allCases) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360).padding(.top, 8)
+            ModePicker(options: Mode.allCases, title: { $0.rawValue }, selection: $mode).padding(.top, 10)
             switch mode {
             case .plant: PlantView()
             case .harvest: MetricsView()
@@ -38,17 +37,24 @@ struct PlantView: View {
                                         .frame(height: geo.size.height * min(1, CGFloat(d.planned) / CGFloat(max(d.limit, 1))))
                                 }
                             }
-                            .frame(height: 160)
+                            .frame(height: 60)
                             Text(names[i]).font(.callout.weight(d.date == Dates.string() ? .bold : .regular))
                             Text("limite \(Dates.hm(d.limit))").font(.caption2).foregroundStyle(.tertiary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(store.weekTasks(on: d.date)) { t in
+                                    HStack(spacing: 4) { AreaDot(area: t.area); Text(t.title).font(.caption).lineLimit(2) }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
                 .padding(14)
                 .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                if let over = store.weekPlan.first(where: { $0.over }) {
-                    Label("\(over.date) estoura o limite em \(Dates.hm(over.planned - over.limit)). Mova algo para um dia mais leve.", systemImage: "exclamationmark.triangle")
+                if let i = store.weekPlan.firstIndex(where: { $0.over }) {
+                    let over = store.weekPlan[i]
+                    Label("\(["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"][i]) estoura o limite em \(Dates.hm(over.planned - over.limit)). Mova algo para um dia mais leve.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -96,7 +102,7 @@ struct WeekTreeView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(store.fruits.areas) { area in
-                    Card(area.name, systemImage: "circle.fill") {
+                    Card(area.name, systemImage: "circle.fill", tint: Color(hex: area.color)) {
                         ForEach(area.items, id: \.taskId) { item in
                             HStack {
                                 Circle().fill(Color(hex: "#FFD60A")).frame(width: 8, height: 8)
@@ -141,7 +147,7 @@ struct WeekTreeView: View {
                 let c = CGPoint(x: tip.x + CGFloat(k - b.fruits / 2) * 14, y: tip.y + 10)
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(Color(hex: "#FFD60A")))
             }
-            ctx.draw(Text("\(b.name)\n\(b.careDays) de 7 dias").font(.caption2).foregroundStyle(.secondary),
+            ctx.draw(Text(b.leaves.isEmpty ? "\(b.name)\n\(b.fruits) \(b.fruits == 1 ? "entrega" : "entregas")" : "\(b.name)\n\(b.careDays) de 7 dias").font(.caption2).foregroundStyle(.secondary),
                      at: CGPoint(x: min(max(tip.x, 44), size.width - 44), y: max(tip.y - 22, 14)))
         }
     }
