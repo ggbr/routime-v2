@@ -3,6 +3,8 @@ import SwiftUI
 public enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case today, week, areas, habits, agents, metrics, settings
     public var id: String { rawValue }
+    /// Seção inicial; `-screen agents` na linha de comando abre direto nela (usado nas capturas de tela).
+    static var launch: AppSection { AppSection(rawValue: UserDefaults.standard.string(forKey: "screen") ?? "") ?? .today }
     var title: String {
         switch self { case .today: "Hoje"; case .week: "Semana"; case .areas: "Papéis"; case .habits: "Hábitos"; case .agents: "Agentes"; case .metrics: "Métricas"; case .settings: "Ajustes" }
     }
@@ -14,7 +16,8 @@ public enum AppSection: String, CaseIterable, Identifiable, Hashable {
 /// Raiz compartilhada: barra lateral no Mac, abas no iPhone.
 public struct RoutimeRoot: View {
     @State private var store: RoutimeStore
-    @State private var selection: AppSection? = .today
+    @State private var selection: AppSection? = AppSection.launch
+    @State private var tab: AppSection = AppSection.launch
 
     public init(store: RoutimeStore) { _store = State(initialValue: store) }
 
@@ -30,10 +33,11 @@ public struct RoutimeRoot: View {
                 detail(selection ?? .today)
             }
             #else
-            TabView {
+            TabView(selection: $tab) {
                 ForEach(AppSection.allCases) { s in
                     NavigationStack { detail(s) }
                         .tabItem { Label(s.title, systemImage: s.icon) }
+                        .tag(s)
                 }
             }
             #endif
