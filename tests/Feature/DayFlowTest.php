@@ -133,6 +133,7 @@ class DayFlowTest extends RoutimeTestCase
 
     public function test_install_command_creates_first_user_with_generated_password_once(): void
     {
+        config(['routime.user.email' => null, 'routime.user.password' => null]);
         \App\Models\User::query()->delete();
         $this->artisan('routime:install', ['--email' => 'dono@exemplo.com'])->expectsOutputToContain('Senha gerada')->assertSuccessful();
         $u = \App\Models\User::first();
