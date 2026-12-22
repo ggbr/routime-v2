@@ -15,5 +15,14 @@ Gestão pessoal de tarefas, hábitos e carga do dia, com delegação a agentes d
 
 Resumo das regras: o dia é um saldo de 24h (`/api/balance`); hábitos reservam horas; imprevisto mostra o que cede por peso; tarefa delegada tem cinco estágios e só o usuário dá o ok; o diário em blocos é amarrado ao dia e fechar o dia salva tudo; agentes externos usam `/api/agent/*` ou o MCP em `/api/mcp`.
 
+## Rodando do zero
+```sh
+composer install
+cp .env.example .env && php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed   # papéis e usuário único (ROUTIME_USER_EMAIL / ROUTIME_USER_PASSWORD)
+php artisan serve            # API em http://127.0.0.1:8000/api
+```
+
 ## Testes
 `php artisan test`
