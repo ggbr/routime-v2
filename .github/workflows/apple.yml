@@ -47,7 +47,7 @@ jobs:
         env:
           ROUTIME_URL: http://127.0.0.1:8000
           ROUTIME_EMAIL: eu@routime.local
-          ROUTIME_PASSWORD: troque-esta-senha
+          ROUTIME_PASSWORD: senha-de-desenvolvimento
           ROUTIME_SHOTS: ${{ github.workspace }}/apple/shots
         run: swift build && swift test
       - name: Usar o Xcode mais novo (abas flutuantes de vidro no iPhone)
