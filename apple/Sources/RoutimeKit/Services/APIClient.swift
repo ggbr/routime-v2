@@ -119,6 +119,36 @@ public struct APIClient: Sendable {
         let _: Empty = try await send("POST", "day/\(date)/close", body: B(leftovers: leftovers.map { L(taskId: $0.taskId, action: $0.action) }))
     }
 
+    // MARK: Imprevisto
+
+    public struct Disruption: Encodable {
+        public var title: String; public var lifeAreaId: Int; public var minutes: Int
+        public var urgency: Urgency; public var weight: Weight
+        public var `yield`: [Yield]?
+        public init(title: String, lifeAreaId: Int, minutes: Int, urgency: Urgency, weight: Weight, yield: [Yield]? = nil) {
+            self.title = title; self.lifeAreaId = lifeAreaId; self.minutes = minutes
+            self.urgency = urgency; self.weight = weight; self.yield = yield
+        }
+    }
+    public struct Yield: Codable, Hashable, Sendable {
+        public var taskId: Int?; public var blockId: Int?
+    }
+    public struct Candidate: Codable, Identifiable, Hashable, Sendable {
+        public var taskId: Int?; public var blockId: Int?; public var title: String
+        public var weight: Weight?; public var minutes: Int
+        public var id: String { "\(taskId ?? 0)-\(blockId ?? 0)" }
+        public var asYield: Yield { Yield(taskId: taskId, blockId: blockId) }
+    }
+    public struct DisruptionPreview: Codable, Sendable {
+        public var overflowMinutes: Int; public var freeBefore: Int; public var candidates: [Candidate]
+    }
+    public func previewDisruption(_ date: String, _ d: Disruption) async throws -> DisruptionPreview {
+        try await send("POST", "day/\(date)/disruption/preview", body: d)
+    }
+    public func confirmDisruption(_ date: String, _ d: Disruption) async throws {
+        let _: Empty = try await send("POST", "day/\(date)/disruption", body: d)
+    }
+
     // MARK: Diário
 
     public func diary(_ date: String) async throws -> DiaryPage { try await get("diary/\(date)") }

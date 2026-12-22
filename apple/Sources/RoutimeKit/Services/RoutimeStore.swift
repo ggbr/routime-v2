@@ -16,6 +16,8 @@ public final class RoutimeStore {
     public var links: [QuickLink] = SampleData.links
     public var error: String?
     public var isLoading = false
+    public var demoChosen: Bool { didSet { UserDefaults.standard.set(demoChosen, forKey: "demoChosen") } }
+    public var needsEntry: Bool { client == nil && !demoChosen }
 
     private let today = Dates.string()
 
@@ -30,6 +32,7 @@ public final class RoutimeStore {
         let d = UserDefaults.standard
         serverURL = d.string(forKey: "serverURL") ?? ""
         token = d.string(forKey: "token") ?? ""
+        demoChosen = d.bool(forKey: "demoChosen")
         let date = Dates.string()
         let blocks = SampleData.blocks(date: date)
         day = DayPayload(date: date, closed: false, balance: SampleData.balance(for: blocks),
@@ -59,6 +62,28 @@ public final class RoutimeStore {
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    public func previewDisruption(_ d: APIClient.Disruption) async -> APIClient.DisruptionPreview? {
+        if let client {
+            do { return try await client.previewDisruption(day.date, d) } catch { self.error = error.localizedDescription; return nil }
+        }
+        // Demonstração: cede o que tem menor peso até caber.
+        let overflow = max(0, d.minutes - day.balance.free)
+        let cands = myTasks.filter { !$0.isDone }.sorted { ($0.weight == .low ? 0 : $0.weight == .medium ? 1 : 2) < ($1.weight == .low ? 0 : $1.weight == .medium ? 1 : 2) }
+            .map { APIClient.Candidate(taskId: $0.id, blockId: nil, title: $0.title, weight: $0.weight, minutes: $0.minutes) }
+        return .init(overflowMinutes: overflow, freeBefore: day.balance.free, candidates: cands)
+    }
+
+    public func confirmDisruption(_ d: APIClient.Disruption) async {
+        if let client {
+            do { try await client.confirmDisruption(day.date, d); await refresh() } catch { self.error = error.localizedDescription }
+        } else {
+            let id = (day.tasks.map(\.id).max() ?? 0) + 1
+            day.tasks.removeAll { t in d.yield?.contains { $0.taskId == t.id } == true }
+            day.tasks.append(.init(id: id, lifeAreaId: d.lifeAreaId, area: area(d.lifeAreaId), title: d.title, urgency: d.urgency,
+                                   weight: d.weight, estimateMinutes: d.minutes, scheduledFor: day.date))
         }
     }
 

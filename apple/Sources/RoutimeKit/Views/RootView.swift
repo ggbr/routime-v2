@@ -40,6 +40,7 @@ public struct RoutimeRoot: View {
         }
         .environment(store)
         .tint(.blue)
+        .sheet(isPresented: Binding(get: { store.needsEntry }, set: { _ in })) { EntryView().environment(store).interactiveDismissDisabled() }
     }
 
     @ViewBuilder private func detail(_ s: AppSection) -> some View {

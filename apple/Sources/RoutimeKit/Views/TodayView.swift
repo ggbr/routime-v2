@@ -5,6 +5,7 @@ struct TodayView: View {
     @Environment(RoutimeStore.self) private var store
     @State private var showingNew = false
     @State private var showingClose = false
+    @State private var showingDisruption = false
 
     var body: some View {
         GeometryReader { geo in
@@ -18,6 +19,10 @@ struct TodayView: View {
                     .keyboardShortcut("n", modifiers: .command)
             }
             ToolbarItem {
+                Button { showingDisruption = true } label: { Label("Imprevisto", systemImage: "bolt") }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+            }
+            ToolbarItem {
                 Button { showingClose = true } label: { Label("Fechar o dia", systemImage: "moon.stars") }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
             }
@@ -28,6 +33,7 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingNew) { NewTaskSheet() }
         .sheet(isPresented: $showingClose) { CloseDaySheet() }
+        .sheet(isPresented: $showingDisruption) { DisruptionSheet() }
         .task { await store.refresh() }
         .refreshable { await store.refresh() }
     }
