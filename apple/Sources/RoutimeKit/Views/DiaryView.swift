@@ -10,7 +10,8 @@ struct DiaryView: View {
     private var title: Text {
         let f = DateFormatter(); f.locale = Locale(identifier: "pt_BR"); f.dateFormat = "EEEE, d 'de' MMMM"
         let d = DateFormatter(); d.dateFormat = "yyyy-MM-dd"
-        return Text((d.date(from: store.diaryDate).map(f.string) ?? store.diaryDate).capitalized)
+        let t = d.date(from: store.diaryDate).map(f.string) ?? store.diaryDate
+        return Text(t.prefix(1).uppercased() + t.dropFirst())
     }
 
     var body: some View {
